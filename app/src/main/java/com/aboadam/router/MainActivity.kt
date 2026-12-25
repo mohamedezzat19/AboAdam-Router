@@ -157,7 +157,7 @@ private fun RouterHome(context: Context) {
                     FeatureCard(Icons.Default.Devices, "الأجهزة المتصلة", "تفعيل القراءة والحظر يتطلب واجهة موثقة للراوتر وتسجيل دخول المالك.")
                     FeatureCard(Icons.Default.Security, "إعدادات Wi-Fi والأمان", "سنضيف تغيير الاسم وكلمة المرور لكل موديل بعد التحقق من آلية التحكم.")
                     FeatureCard(Icons.Default.Router, "إعدادات متقدمة", "LAN وWAN وDNS وDHCP وإعادة التشغيل حسب دعم الشركة والموديل.")
-                    FeatureCard(Icons.Default.Security, "تنبيه الأجهزة الجديدة", "سيُفعّل الرصد المستمر والتنبيه بعد ربط مصدر موثوق لقائمة الأجهزة وحفظ سجلها.")
+                    FeatureCard(Icons.Default.Security, "تنبيه الأجهزة الجديدة", "يظهر تنبيه عند اكتشاف جهاز جديد أثناء الفحص اليدوي. المراقبة المستمرة بالخلفية مرحلة لاحقة.")
                     FeatureCard(Icons.Default.NetworkCheck, "شبكة الضيوف المؤقتة", "اسم وكلمة مرور مستقلان وتشغيل وإيقاف تلقائي، عند دعم Guest Wi-Fi في الراوتر.")
                     Spacer(Modifier.height(12.dp))
                     Text("الفحص لا يجرب كلمات مرور ولا يتجاوز تسجيل الدخول. ظهور صفحة الإدارة أو منفذ مفتوح لا يعني أن التحكم متاح.", color = Muted, style = MaterialTheme.typography.bodySmall)
