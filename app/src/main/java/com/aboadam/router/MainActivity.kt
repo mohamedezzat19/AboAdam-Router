@@ -19,7 +19,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.NetworkCheck
@@ -151,7 +150,7 @@ private fun RouterHome(context: Context) {
                     }
                 }
                 item {
-                    MikrotikConnectPanel(scan?.gateway)MikrotikConnectPanel(scan?.gateway)
+                    MikrotikConnectPanel(scan?.gateway)
                     Text("الأجهزة المكتشفة على الشبكة", color = Color.White, fontWeight = FontWeight.Bold)
                     if (devices.isEmpty()) Text("لم يتم فحص الأجهزة بعد. ابدأ بفحص الشبكة.", color = Muted)
                     devices.forEach { device -> DeviceCard(device) }
@@ -361,7 +360,7 @@ private fun probeAdminPage(gateway: String, ports: List<Int>): AdminPageProbe {
 
 
 @Composable
-private fun MikrotikConnectPanel(discoveredGateway: String?) {
+fun MikrotikConnectPanel(discoveredGateway: String?) {
     var host by remember(discoveredGateway) { mutableStateOf(discoveredGateway.orEmpty()) }
     var username by remember { mutableStateOf("admin") }
     var password by remember { mutableStateOf("") }
