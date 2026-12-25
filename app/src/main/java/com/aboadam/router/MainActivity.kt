@@ -164,7 +164,7 @@ private fun discoverRouter(context: Context): RouterScan? {
         try { Socket().use { it.connect(InetSocketAddress(address.gateway, port), 450); true } } catch (_: Exception) { false }
     }
     val web = probeAdminPage(address.gateway, ports)
-    val fingerprintText = (web.first + " " + web.second).lowercase()
+    val fingerprintText = (web.title + " " + web.fingerprint).lowercase()
     val vendor = when {
         listOf("tp-link", "tplink", "tp link").any { it in fingerprintText } -> "TP-Link (محتمل)"
         listOf("huawei", "huawei home gateway").any { it in fingerprintText } -> "Huawei (محتمل)"
