@@ -1,11 +1,18 @@
 package com.aboadam.router
 
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -55,7 +62,11 @@ data class RouterScan(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
         setContent { MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Navy, surface = Panel)) { RouterHome(this) } }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }
 
@@ -63,7 +74,8 @@ class MainActivity : ComponentActivity() {
 private fun RouterHome(context: Context) {
     var scan by remember { mutableStateOf<RouterScan?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر والتعرف على صفحة إدارته.") }
+    var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر والأجهزة الموجودة على الشبكة.") }
+    var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
     val scope = rememberCoroutineScope()
 
     fun startScan() {
@@ -73,7 +85,16 @@ private fun RouterHome(context: Context) {
         scope.launch {
             val result = withContext(Dispatchers.IO) { discoverRouter(context) }
             scan = result
-            message = if (result == null) "لم يتم العثور على بوابة للشبكة الحالية. تأكد من الاتصال بالراوتر عبر Wi-Fi." else "اكتمل الفحص الأولي. بصمة الشركة تقديرية وليست تأكيدًا للموديل."
+            if (result != null) {
+                val found = discoverLocalDevices(context.applicationContext, result.localIp, result.gateway, result.mask)
+                val classified = KnownDeviceRegistry(context.applicationContext).classifyAndRemember(found)
+                devices = classified
+                val newlySeen = classified.filter { it.isNew }
+                if (newlySeen.isNotEmpty()) postNewDeviceNotification(context, newlySeen)
+                message = "اكتمل الفحص: تم رصد ${classified.size} جهاز، منها ${newlySeen.size} جهاز جديد. بصمة الراوتر تقديرية."
+            } else {
+                message = "لم يتم العثور على بوابة للشبكة الحالية. تأكد من الاتصال بالراوتر عبر Wi-Fi."
+            }
             busy = false
         }
     }
@@ -104,7 +125,7 @@ private fun RouterHome(context: Context) {
                             Text(message, color = Muted)
                             Button(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
                                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                else Text("اكتشاف الراوتر")
+                                else Text("اكتشاف الراوتر والأجهزة")
                             }
                         }
                     }
@@ -127,6 +148,11 @@ private fun RouterHome(context: Context) {
                     }
                 }
                 item {
+                    Text("الأجهزة المكتشفة على الشبكة", color = Color.White, fontWeight = FontWeight.Bold)
+                    if (devices.isEmpty()) Text("لم يتم فحص الأجهزة بعد. ابدأ بفحص الشبكة.", color = Muted)
+                    devices.forEach { device -> DeviceCard(device) }
+                }
+                item {
                     Text("أدوات الإدارة", color = Color.White, fontWeight = FontWeight.Bold)
                     FeatureCard(Icons.Default.Devices, "الأجهزة المتصلة", "تفعيل القراءة والحظر يتطلب واجهة موثقة للراوتر وتسجيل دخول المالك.")
                     FeatureCard(Icons.Default.Security, "إعدادات Wi-Fi والأمان", "سنضيف تغيير الاسم وكلمة المرور لكل موديل بعد التحقق من آلية التحكم.")
@@ -143,6 +169,37 @@ private fun RouterHome(context: Context) {
     }
 }
 
+
+
+@Composable
+private fun DeviceCard(device: DiscoveredDevice) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Text(device.hostname ?: "جهاز غير معروف", color = Color.White, fontWeight = FontWeight.SemiBold)
+                if (device.isNew) Text("جديد", color = Color(0xFFFFC857), fontWeight = FontWeight.Bold)
+            }
+            Text("IP: " + device.ipAddress, color = Muted)
+            Text("MAC: " + (device.macAddress ?: "غير متاح"), color = Muted)
+        }
+    }
+}
+
+private fun postNewDeviceNotification(context: Context, devices: List<DiscoveredDevice>) {
+    if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    val channelId = "new_network_devices"
+    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= 26) {
+        manager.createNotificationChannel(NotificationChannel(channelId, "أجهزة جديدة على الشبكة", NotificationManager.IMPORTANCE_DEFAULT))
+    }
+    val preview = devices.take(3).joinToString { it.hostname ?: it.ipAddress }
+    val notification = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, channelId) else Notification.Builder(context)
+    notification.setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+        .setContentTitle("AboAdam Router: جهاز جديد")
+        .setContentText(if (devices.size == 1) preview else devices.size.toString() + " أجهزة جديدة: " + preview)
+        .setAutoCancel(true)
+    manager.notify(1201, notification.build())
+}
 
 @Composable
 private fun SkyBackdrop() {
