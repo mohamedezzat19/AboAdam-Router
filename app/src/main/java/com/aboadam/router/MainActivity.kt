@@ -45,7 +45,8 @@ data class RouterScan(
     val vendor: String,
     val modelHint: String,
     val adminUrl: String,
-    val webTitle: String
+    val webTitle: String,
+    val httpStatus: Int?
 )
 
 class MainActivity : ComponentActivity() {
@@ -112,6 +113,7 @@ private fun RouterHome(context: Context) {
                     InfoCard("الموديل", scan?.modelHint ?: "لم يتم تحديده")
                     InfoCard("صفحة الإدارة", scan?.adminUrl ?: "لم يتم العثور عليها")
                     InfoCard("عنوان الصفحة", scan?.webTitle?.ifBlank { "بدون عنوان ظاهر" } ?: "—")
+                    InfoCard("استجابة صفحة الإدارة", scan?.httpStatus?.let { "HTTP $it" } ?: "لم تستجب صفحة الويب")
                     InfoCard("المنافذ المستجيبة", scan?.openPorts?.joinToString() ?: "—")
                     scan?.adminUrl?.let { url ->
                         OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
@@ -172,8 +174,8 @@ private fun discoverRouter(context: Context): RouterScan? {
         listOf("totolink").any { it in fingerprintText } -> "TOTOLINK (محتمل)"
         else -> "غير معروفة"
     }
-    val adminUrl = web.third
-    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.first)
+    val adminUrl = web.url
+    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.title, web.status)
 }
 
 private fun activeNetworkAddress(context: Context): NetworkAddress? {
@@ -198,7 +200,9 @@ private fun activeNetworkAddress(context: Context): NetworkAddress? {
     return NetworkAddress(gateway, ip(dhcp.ipAddress), ip(dhcp.netmask))
 }
 
-private fun probeAdminPage(gateway: String, ports: List<Int>): Triple<String, String, String> {
+private data class AdminPageProbe(val title: String, val fingerprint: String, val url: String, val status: Int?)
+
+private fun probeAdminPage(gateway: String, ports: List<Int>): AdminPageProbe {
     val candidates = buildList {
         if (80 in ports) add("http://$gateway/")
         if (443 in ports) add("https://$gateway/")
@@ -220,11 +224,11 @@ private fun probeAdminPage(gateway: String, ports: List<Int>): Triple<String, St
                 ?.bufferedReader()?.use { it.readText().take(120_000) }.orEmpty()
             val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(body)?.groupValues?.get(1)?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
             val headers = connection.headerFields.entries.joinToString(" ") { "${it.key.orEmpty()} ${it.value.orEmpty()}" }
-            return Triple(title, "$headers $body", candidate)
+            return AdminPageProbe(title, "$headers $body", candidate, code)
         } catch (_: Exception) {
         } finally {
             connection?.disconnect()
         }
     }
-    return Triple("", "", "")
+    return AdminPageProbe("", "", "", null)
 }
