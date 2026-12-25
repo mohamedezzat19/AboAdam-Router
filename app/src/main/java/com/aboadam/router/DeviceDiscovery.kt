@@ -109,7 +109,7 @@ class KnownDeviceRegistry(context: Context) {
         val known = prefs.getStringSet("known_keys", emptySet()).orEmpty().toMutableSet()
         val hadBaseline = prefs.getBoolean("baseline_created", false)
         val classified = devices.map { device ->
-            val key = device.macAddress?.lowercase() ?: "ip:\${device.ipAddress}"
+            val key = device.macAddress?.lowercase() ?: "ip:" + device.ipAddress
             val isNew = hadBaseline && key !in known
             known.add(key)
             device.copy(isNew = isNew)
