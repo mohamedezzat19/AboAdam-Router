@@ -49,7 +49,10 @@ data class RouterScan(
     val modelHint: String,
     val adminUrl: String,
     val webTitle: String,
-    val httpStatus: Int?
+    val httpStatus: Int?,
+    val dlinkAdminUrl: String,
+    val dlinkStatus: Int?,
+    val dlinkPorts: List<Int>
 )
 
 class MainActivity : ComponentActivity() {
@@ -119,7 +122,15 @@ private fun RouterHome(context: Context) {
                     InfoCard("صفحة الإدارة", scan?.adminUrl ?: "لم يتم العثور عليها")
                     InfoCard("عنوان الصفحة", scan?.webTitle?.ifBlank { "بدون عنوان ظاهر" } ?: "—")
                     InfoCard("استجابة صفحة الإدارة", scan?.httpStatus?.let { "HTTP $it" } ?: "لم تستجب صفحة الويب")
-                    InfoCard("المنافذ المستجيبة", scan?.openPorts?.joinToString() ?: "—")
+                    InfoCard("المنافذ المستجيبة للبوابة", scan?.openPorts?.joinToString() ?: "—")
+                    InfoCard("D-Link Access Point", "192.168.0.1")
+                    InfoCard("منافذ D-Link", scan?.dlinkPorts?.joinToString() ?: "—")
+                    InfoCard("استجابة D-Link", scan?.dlinkStatus?.let { "HTTP $it" } ?: "لم يتم الوصول إليه من الشبكة الحالية")
+                    scan?.dlinkAdminUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                        OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
+                            Text("فتح صفحة إدارة D-Link")
+                        }
+                    }
                     scan?.adminUrl?.let { url ->
                         OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
                             Text("فتح صفحة إدارة الراوتر")
@@ -222,8 +233,15 @@ private fun discoverRouter(context: Context): RouterScan? {
         listOf("totolink").any { it in fingerprintText } -> "TOTOLINK (محتمل)"
         else -> "غير معروفة"
     }
+    // D-Link is configured by the owner as an access point with DHCP disabled.
+    // Probe its known management address independently from the MikroTik gateway.
+    val dlinkIp = "192.168.0.1"
+    val dlinkPorts = listOf(80, 443, 8080, 8443).filter { port ->
+        try { Socket().use { it.connect(InetSocketAddress(dlinkIp, port), 650); true } } catch (_: Exception) { false }
+    }
+    val dlinkWeb = probeAdminPage(dlinkIp, dlinkPorts)
     val adminUrl = web.url
-    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.title, web.status)
+    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.title, web.status, dlinkWeb.url, dlinkWeb.status, dlinkPorts)
 }
 
 private fun activeNetworkAddress(context: Context): NetworkAddress? {
