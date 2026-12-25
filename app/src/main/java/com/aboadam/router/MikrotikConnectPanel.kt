@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun MikrotikConnectPanel(discoveredGateway: String?) {
+fun MikrotikConnectPanelFileCopy(discoveredGateway: String?) {
     var host by remember(discoveredGateway) { mutableStateOf(discoveredGateway.orEmpty()) }
     var username by remember { mutableStateOf("admin") }
     var password by remember { mutableStateOf("") }
