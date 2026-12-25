@@ -76,6 +76,7 @@ private fun RouterHome(context: Context) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر والأجهزة الموجودة على الشبكة.") }
     var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
+    var monitoring by remember { mutableStateOf(context.getSharedPreferences("device_monitor_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) }
     val scope = rememberCoroutineScope()
 
     fun startScan() {
@@ -151,6 +152,20 @@ private fun RouterHome(context: Context) {
                     Text("الأجهزة المكتشفة على الشبكة", color = Color.White, fontWeight = FontWeight.Bold)
                     if (devices.isEmpty()) Text("لم يتم فحص الأجهزة بعد. ابدأ بفحص الشبكة.", color = Muted)
                     devices.forEach { device -> DeviceCard(device) }
+                }
+                item {
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("مراقبة الأجهزة في الخلفية", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("فحص دوري كل 15 دقيقة تقريبًا عند توفر Wi-Fi. قد يؤخر Android الفحص حسب حالة البطارية والنظام.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = monitoring, onCheckedChange = { enabled ->
+                                monitoring = enabled
+                                setDeviceMonitoring(context.applicationContext, enabled)
+                            })
+                        }
+                    }
                 }
                 item {
                     Text("أدوات الإدارة", color = Color.White, fontWeight = FontWeight.Bold)
