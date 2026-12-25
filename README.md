@@ -2,6 +2,9 @@
 
 Android router discovery and administration foundation.
 
+## Version 1.0.4
+- Adds a full-screen deep-blue night-sky background with softly glowing stars and translucent panels.
+
 ## Version 1.0.3
 - Detects the active IPv4 default gateway using Android ConnectivityManager LinkProperties, with Wi-Fi DHCP fallback.
 - Reads the phone IPv4 address and subnet mask.
