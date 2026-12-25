@@ -2,7 +2,7 @@
 
 A multi-vendor Android router discovery and administration platform.
 
-## Version 1.0.8 — opt-in background device monitoring
+## Version 1.0.9 — initial MikroTik read-only integration\n- Adds an owner-entered RouterOS API connection form using the discovered gateway as a starting value.\n- Reads system identity/resource information, DHCP leases and ARP entries after successful authentication.\n- This build uses local TCP API port 8728 only; credentials are sent without transport encryption. Use only on a trusted LAN and preferably a dedicated read-only RouterOS account. Credentials are not persisted and the password field is cleared before connecting.\n- No router settings are changed. Traffic limits, blocking, quotas, scheduling and guest Wi-Fi remain unavailable until their controls are separately implemented and verified.\n\n## Version 1.0.8 — opt-in background device monitoring
 - Adds bounded local IPv4 subnet discovery using reachability probes and the Android ARP neighbour cache where accessible.
 - Displays discovered IP and MAC addresses and flags devices first observed after the initial baseline.
 - Sends Android notifications for newly observed devices when notification permission is granted.
