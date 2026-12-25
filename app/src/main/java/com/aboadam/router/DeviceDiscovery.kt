@@ -65,9 +65,7 @@ suspend fun discoverLocalDevices(
     val allIps = (active + arpBefore.keys + arpAfter.keys).toSet()
     allIps.map { ip ->
         val mac = arpAfter[ip] ?: arpBefore[ip]
-        val host = runCatching { InetAddress.getByName(ip).canonicalHostName }
-            .getOrNull()?.takeIf { it.isNotBlank() && it != ip }
-        DiscoveredDevice(ip, mac, host, true)
+        DiscoveredDevice(ip, mac, null, true)
     }.sortedWith(compareBy<DiscoveredDevice> { it.ipAddress != gateway }.thenBy { ipv4ToLong(it.ipAddress) ?: 0L })
 }
 
@@ -85,7 +83,7 @@ private fun responds(ip: String): Boolean {
 private fun readArpTable(): Map<String, String> = runCatching {
     File("/proc/net/arp").readLines().drop(1).mapNotNull { line ->
         val parts = line.trim().split(Regex("\\s+"))
-        if (parts.size >= 4 && parts[3].matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) && parts[3] != "00:00:00:00:00:00") {
+        if (parts.size >= 4 && parts[2] != "0x0" && parts[3].matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) && parts[3] != "00:00:00:00:00:00") {
             parts[0] to parts[3].uppercase()
         } else null
     }.toMap()
