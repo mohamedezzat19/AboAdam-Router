@@ -137,7 +137,6 @@ private fun RouterHome(context: Context) {
                 }
             }
         }
-            }
         }
     }
 }
