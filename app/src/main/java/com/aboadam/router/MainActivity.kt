@@ -7,6 +7,7 @@ import android.net.wifi.WifiManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,7 +36,7 @@ import java.net.Socket
 import java.net.URL
 
 private val Navy = Color(0xFF0B1220)
-private val Panel = Color(0xFF172338)
+private val Panel = Color(0xD91A2B48)
 private val Accent = Color(0xFF36B8F5)
 private val Muted = Color(0xFF9BAEC4)
 
@@ -76,7 +79,9 @@ private fun RouterHome(context: Context) {
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-        Scaffold(containerColor = Navy) { padding ->
+        Box(Modifier.fillMaxSize()) {
+            SkyBackdrop()
+            Scaffold(containerColor = Color.Transparent) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Spacer(Modifier.height(18.dp))
@@ -132,6 +137,50 @@ private fun RouterHome(context: Context) {
                 }
             }
         }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SkyBackdrop() {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF07152E), Color(0xFF102B50), Color(0xFF080F25)),
+                startY = 0f,
+                endY = size.height
+            )
+        )
+        // A fixed, softly glowing star field keeps the background calm behind the controls.
+        val stars = listOf(
+            0.06f to 0.08f, 0.18f to 0.17f, 0.34f to 0.06f, 0.49f to 0.14f,
+            0.66f to 0.07f, 0.82f to 0.19f, 0.94f to 0.09f, 0.11f to 0.34f,
+            0.27f to 0.29f, 0.43f to 0.39f, 0.59f to 0.28f, 0.75f to 0.37f,
+            0.91f to 0.31f, 0.04f to 0.57f, 0.21f to 0.51f, 0.39f to 0.62f,
+            0.55f to 0.53f, 0.71f to 0.61f, 0.88f to 0.54f, 0.14f to 0.77f,
+            0.31f to 0.84f, 0.48f to 0.74f, 0.65f to 0.86f, 0.84f to 0.78f,
+            0.97f to 0.91f, 0.07f to 0.94f, 0.57f to 0.96f, 0.27f to 0.11f
+        )
+        stars.forEachIndexed { index, point ->
+            val radius = if (index % 5 == 0) 2.1f else if (index % 3 == 0) 1.45f else 0.9f
+            drawCircle(
+                color = Color(0xFFEAF5FF).copy(alpha = if (index % 4 == 0) 0.95f else 0.62f),
+                radius = radius,
+                center = Offset(size.width * point.first, size.height * point.second)
+            )
+        }
+        // Subtle distant sky glow near the horizon.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFF2E79B5).copy(alpha = 0.20f), Color.Transparent),
+                center = Offset(size.width * 0.5f, size.height * 0.88f),
+                radius = size.width * 0.72f
+            ),
+            radius = size.width * 0.72f,
+            center = Offset(size.width * 0.5f, size.height * 0.88f)
+        )
     }
 }
 
