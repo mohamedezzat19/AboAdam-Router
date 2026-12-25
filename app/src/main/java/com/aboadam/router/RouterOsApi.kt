@@ -17,9 +17,8 @@ class RouterOsApi(private val host: String, private val port: Int = 8728, privat
             val output = socket.getOutputStream()
             send(output, listOf("/login", "=name=" + username, "=password=" + String(password)))
             val login = readReply(input)
-            if (login.trap != null) {
-                val challenge = login.sentences.flatten().firstOrNull { it.startsWith("=ret=") }?.substringAfter("=ret=")
-                    ?: error(login.trap)
+            val challenge = login.sentences.flatten().firstOrNull { it.startsWith("=ret=") }?.substringAfter("=ret=")
+            if (challenge != null) {
                 val md = MessageDigest.getInstance("MD5")
                 md.update(0.toByte())
                 md.update(password.concatToString().toByteArray(Charsets.UTF_8))
@@ -28,7 +27,7 @@ class RouterOsApi(private val host: String, private val port: Int = 8728, privat
                 send(output, listOf("/login", "=name=" + username, "=response=" + response))
                 val legacy = readReply(input)
                 if (legacy.trap != null) error(legacy.trap)
-            }
+            } else if (login.trap != null) error(login.trap)
             val identity = query(input, output, "/system/identity/print", "name").firstOrNull().orEmpty()
             val resources = query(input, output, "/system/resource/print", "version,board-name,architecture-name,cpu-count,cpu-load,total-memory,free-memory,uptime").firstOrNull().orEmpty()
             val leases = query(input, output, "/ip/dhcp-server/lease/print", "address,mac-address,host-name,status,server")
