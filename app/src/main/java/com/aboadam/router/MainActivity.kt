@@ -1,11 +1,12 @@
 package com.aboadam.router
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.LinkProperties
 import android.net.wifi.WifiManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,15 +26,27 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.Inet4Address
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URL
 
 private val Navy = Color(0xFF0B1220)
 private val Panel = Color(0xFF172338)
 private val Accent = Color(0xFF36B8F5)
 private val Muted = Color(0xFF9BAEC4)
 
-data class RouterScan(val gateway: String, val localIp: String, val mask: String, val openPorts: List<Int>, val status: String)
+data class RouterScan(
+    val gateway: String,
+    val localIp: String,
+    val mask: String,
+    val openPorts: List<Int>,
+    val vendor: String,
+    val modelHint: String,
+    val adminUrl: String,
+    val webTitle: String
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -46,24 +59,24 @@ class MainActivity : ComponentActivity() {
 private fun RouterHome(context: Context) {
     var scan by remember { mutableStateOf<RouterScan?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر المتصل بهاتفك.") }
+    var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر والتعرف على صفحة إدارته.") }
     val scope = rememberCoroutineScope()
 
     fun startScan() {
         if (busy) return
         busy = true
-        message = "جارٍ قراءة معلومات الشبكة وفحص بوابة الراوتر..."
+        message = "جارٍ اكتشاف البوابة وفحص صفحة الإدارة..."
         scope.launch {
             val result = withContext(Dispatchers.IO) { discoverRouter(context) }
             scan = result
-            message = if (result == null) "تعذر تحديد الراوتر. تأكد من اتصال Wi-Fi." else "تم تحديد بوابة الشبكة. نتائج المنافذ لا تعني أن تسجيل الدخول أو التحكم متاح."
+            message = if (result == null) "لم يتم العثور على بوابة للشبكة الحالية. تأكد من الاتصال بالراوتر عبر Wi-Fi." else "اكتمل الفحص الأولي. بصمة الشركة تقديرية وليست تأكيدًا للموديل."
             busy = false
         }
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
         Scaffold(containerColor = Navy) { padding ->
-            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item {
                     Spacer(Modifier.height(18.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -71,16 +84,16 @@ private fun RouterHome(context: Context) {
                         Spacer(Modifier.width(10.dp))
                         Column {
                             Text("AboAdam Router", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("إدارة الراوتر والشبكة المنزلية", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("اكتشاف الراوتر والتعرف على واجهة الإدارة", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(18.dp))
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Default.NetworkCheck, null, tint = Accent)
                                 Spacer(Modifier.width(8.dp))
-                                Text("حالة الشبكة", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                Text("فحص الشبكة", color = Color.White, fontWeight = FontWeight.SemiBold)
                             }
                             Text(message, color = Muted)
                             Button(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
@@ -91,19 +104,28 @@ private fun RouterHome(context: Context) {
                     }
                 }
                 item {
-                    Text("معلومات الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("نتيجة التعرف", color = Color.White, fontWeight = FontWeight.Bold)
                     InfoCard("عنوان البوابة", scan?.gateway ?: "لم يتم الفحص")
                     InfoCard("عنوان الهاتف", scan?.localIp ?: "—")
                     InfoCard("قناع الشبكة", scan?.mask ?: "—")
-                    InfoCard("منافذ الإدارة المستجيبة", scan?.openPorts?.joinToString() ?: "—")
+                    InfoCard("الشركة المحتملة", scan?.vendor ?: "غير معروفة")
+                    InfoCard("الموديل", scan?.modelHint ?: "لم يتم تحديده")
+                    InfoCard("صفحة الإدارة", scan?.adminUrl ?: "لم يتم العثور عليها")
+                    InfoCard("عنوان الصفحة", scan?.webTitle?.ifBlank { "بدون عنوان ظاهر" } ?: "—")
+                    InfoCard("المنافذ المستجيبة", scan?.openPorts?.joinToString() ?: "—")
+                    scan?.adminUrl?.let { url ->
+                        OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
+                            Text("فتح صفحة إدارة الراوتر")
+                        }
+                    }
                 }
                 item {
                     Text("أدوات الإدارة", color = Color.White, fontWeight = FontWeight.Bold)
-                    FeatureCard(Icons.Default.Devices, "الأجهزة المتصلة", "سيتم تفعيل القراءة والحظر حسب واجهة الراوتر وصلاحيات الحساب.")
-                    FeatureCard(Icons.Default.Security, "إعدادات Wi-Fi والأمان", "تغيير الاسم وكلمة المرور بعد تحديد موديل الراوتر وطريقة المصادقة.")
-                    FeatureCard(Icons.Default.Router, "إعدادات الراوتر المتقدمة", "LAN وWAN وDNS وDHCP وإعادة التشغيل حسب دعم الجهاز.")
-                    Spacer(Modifier.height(18.dp))
-                    Text("تنبيه: اكتشاف الراوتر لا يمنح صلاحية إدارته تلقائيًا. يلزم تسجيل دخول المالك، وقد تختلف الوظائف باختلاف الشركة والموديل.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    FeatureCard(Icons.Default.Devices, "الأجهزة المتصلة", "تفعيل القراءة والحظر يتطلب واجهة موثقة للراوتر وتسجيل دخول المالك.")
+                    FeatureCard(Icons.Default.Security, "إعدادات Wi-Fi والأمان", "سنضيف تغيير الاسم وكلمة المرور لكل موديل بعد التحقق من آلية التحكم.")
+                    FeatureCard(Icons.Default.Router, "إعدادات متقدمة", "LAN وWAN وDNS وDHCP وإعادة التشغيل حسب دعم الشركة والموديل.")
+                    Spacer(Modifier.height(12.dp))
+                    Text("الفحص لا يجرب كلمات مرور ولا يتجاوز تسجيل الدخول. ظهور صفحة الإدارة أو منفذ مفتوح لا يعني أن التحكم متاح.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -114,9 +136,9 @@ private fun RouterHome(context: Context) {
 @Composable
 private fun InfoCard(label: String, value: String) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Muted)
-            Text(value, color = Color.White, fontWeight = FontWeight.Medium)
+            Text(value, color = Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(max = 190.dp))
         }
     }
 }
@@ -132,17 +154,77 @@ private fun FeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, t
     }
 }
 
+private data class NetworkAddress(val gateway: String, val localIp: String, val mask: String)
+
 private fun discoverRouter(context: Context): RouterScan? {
+    val address = activeNetworkAddress(context) ?: return null
+    val ports = listOf(80, 443, 8080, 8443, 7547).filter { port ->
+        try { Socket().use { it.connect(InetSocketAddress(address.gateway, port), 450); true } } catch (_: Exception) { false }
+    }
+    val web = probeAdminPage(address.gateway, ports)
+    val fingerprintText = (web.first + " " + web.second).lowercase()
+    val vendor = when {
+        listOf("tp-link", "tplink", "tp link").any { it in fingerprintText } -> "TP-Link (محتمل)"
+        listOf("huawei", "huawei home gateway").any { it in fingerprintText } -> "Huawei (محتمل)"
+        listOf("zte", "zxhn").any { it in fingerprintText } -> "ZTE (محتمل)"
+        listOf("d-link", "dlink").any { it in fingerprintText } -> "D-Link (محتمل)"
+        listOf("tenda").any { it in fingerprintText } -> "Tenda (محتمل)"
+        listOf("totolink").any { it in fingerprintText } -> "TOTOLINK (محتمل)"
+        else -> "غير معروفة"
+    }
+    val adminUrl = web.third
+    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.first)
+}
+
+private fun activeNetworkAddress(context: Context): NetworkAddress? {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    val lp: LinkProperties? = cm.activeNetwork?.let { cm.getLinkProperties(it) }
+    if (lp != null) {
+        val gateway = lp.routes.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
+        val local = lp.linkAddresses.firstOrNull { it.address is Inet4Address }
+        if (!gateway.isNullOrBlank() && local != null) {
+            val prefix = local.prefixLength
+            val maskLong = if (prefix == 0) 0L else (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+            val mask = (24 downTo 0 step 8).joinToString(".") { ((maskLong shr it) and 255).toString() }
+            return NetworkAddress(gateway, local.address.hostAddress ?: "—", mask)
+        }
+    }
     val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     @Suppress("DEPRECATION")
     val dhcp = wifi.dhcpInfo ?: return null
     fun ip(value: Int): String = listOf(0, 8, 16, 24).joinToString(".") { ((value shr it) and 0xff).toString() }
     val gateway = ip(dhcp.gateway)
-    val local = ip(dhcp.ipAddress)
-    val mask = ip(dhcp.netmask)
     if (gateway == "0.0.0.0") return null
-    val ports = listOf(80, 443, 8080, 8443, 7547).filter { port ->
-        try { Socket().use { it.connect(InetSocketAddress(gateway, port), 350); true } } catch (_: Exception) { false }
+    return NetworkAddress(gateway, ip(dhcp.ipAddress), ip(dhcp.netmask))
+}
+
+private fun probeAdminPage(gateway: String, ports: List<Int>): Triple<String, String, String> {
+    val candidates = buildList {
+        if (80 in ports) add("http://$gateway/")
+        if (443 in ports) add("https://$gateway/")
+        if (8080 in ports) add("http://$gateway:8080/")
+        if (8443 in ports) add("https://$gateway:8443/")
     }
-    return RouterScan(gateway, local, mask, ports, "gateway_found")
+    for (candidate in candidates) {
+        var connection: HttpURLConnection? = null
+        try {
+            connection = (URL(candidate).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 1800
+                readTimeout = 1800
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "AboAdamRouter/1.0")
+                setRequestProperty("Accept", "text/html,*/*")
+            }
+            val code = connection.responseCode
+            val body = (if (code in 200..399) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText().take(120_000) }.orEmpty()
+            val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(body)?.groupValues?.get(1)?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+            val headers = connection.headerFields.entries.joinToString(" ") { "${it.key.orEmpty()} ${it.value.orEmpty()}" }
+            return Triple(title, "$headers $body", candidate)
+        } catch (_: Exception) {
+        } finally {
+            connection?.disconnect()
+        }
+    }
+    return Triple("", "", "")
 }
