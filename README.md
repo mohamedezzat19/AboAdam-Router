@@ -1,20 +1,21 @@
 # AboAdam Router
 
-Android router discovery and management foundation.
+Android router discovery and administration foundation.
 
-## Current first milestone
-- Kotlin + Jetpack Compose Android app.
-- Reads the active Wi-Fi DHCP gateway, phone IP and subnet mask.
-- Checks common router administration ports on the detected gateway.
-- GitHub Actions builds a debug APK on every push to `main`.
+## Version 1.0.2
+- Detects the active IPv4 default gateway using Android ConnectivityManager LinkProperties, with Wi-Fi DHCP fallback.
+- Reads the phone IPv4 address and subnet mask.
+- Checks common router web-management ports and probes available HTTP/HTTPS administration pages.
+- Displays a cautious vendor fingerprint when recognizable branding appears in the page title or response.
+- Offers to open the detected administration page in the user's browser.
+- GitHub Actions builds a debug APK on pushes to main.
 
-## Important
-Finding a gateway or an open port does not prove that router administration is available. Full management is vendor/model-specific and requires the owner's authorized administrator credentials. The app does not bypass authentication.
+## Scope and safety
+A vendor fingerprint is only a hint; it does not identify the exact model. The app does not guess passwords, bypass authentication, or claim that a router is manageable just because a port responds. Actual settings changes require the owner's administrator login and a verified model-specific adapter. Unsupported functions must remain clearly marked.
 
 ## Build
 ```bash
 gradle assembleDebug
 ```
 
-Package: `com.aboadam.router`  
-Version: `1.0.1 (1)`
+Package: `com.aboadam.router`
