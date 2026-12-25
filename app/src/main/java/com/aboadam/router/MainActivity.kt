@@ -49,10 +49,7 @@ data class RouterScan(
     val modelHint: String,
     val adminUrl: String,
     val webTitle: String,
-    val httpStatus: Int?,
-    val dlinkAdminUrl: String,
-    val dlinkStatus: Int?,
-    val dlinkPorts: List<Int>
+    val httpStatus: Int?
 )
 
 class MainActivity : ComponentActivity() {
@@ -123,14 +120,6 @@ private fun RouterHome(context: Context) {
                     InfoCard("عنوان الصفحة", scan?.webTitle?.ifBlank { "بدون عنوان ظاهر" } ?: "—")
                     InfoCard("استجابة صفحة الإدارة", scan?.httpStatus?.let { "HTTP $it" } ?: "لم تستجب صفحة الويب")
                     InfoCard("المنافذ المستجيبة للبوابة", scan?.openPorts?.joinToString() ?: "—")
-                    InfoCard("D-Link Access Point", "192.168.0.1")
-                    InfoCard("منافذ D-Link", scan?.dlinkPorts?.joinToString() ?: "—")
-                    InfoCard("استجابة D-Link", scan?.dlinkStatus?.let { "HTTP $it" } ?: "لم يتم الوصول إليه من الشبكة الحالية")
-                    scan?.dlinkAdminUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                        OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("فتح صفحة إدارة D-Link")
-                        }
-                    }
                     scan?.adminUrl?.let { url ->
                         OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
                             Text("فتح صفحة إدارة الراوتر")
@@ -142,6 +131,8 @@ private fun RouterHome(context: Context) {
                     FeatureCard(Icons.Default.Devices, "الأجهزة المتصلة", "تفعيل القراءة والحظر يتطلب واجهة موثقة للراوتر وتسجيل دخول المالك.")
                     FeatureCard(Icons.Default.Security, "إعدادات Wi-Fi والأمان", "سنضيف تغيير الاسم وكلمة المرور لكل موديل بعد التحقق من آلية التحكم.")
                     FeatureCard(Icons.Default.Router, "إعدادات متقدمة", "LAN وWAN وDNS وDHCP وإعادة التشغيل حسب دعم الشركة والموديل.")
+                    FeatureCard(Icons.Default.Security, "تنبيه الأجهزة الجديدة", "سيُفعّل الرصد المستمر والتنبيه بعد ربط مصدر موثوق لقائمة الأجهزة وحفظ سجلها.")
+                    FeatureCard(Icons.Default.NetworkCheck, "شبكة الضيوف المؤقتة", "اسم وكلمة مرور مستقلان وتشغيل وإيقاف تلقائي، عند دعم Guest Wi-Fi في الراوتر.")
                     Spacer(Modifier.height(12.dp))
                     Text("الفحص لا يجرب كلمات مرور ولا يتجاوز تسجيل الدخول. ظهور صفحة الإدارة أو منفذ مفتوح لا يعني أن التحكم متاح.", color = Muted, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(24.dp))
@@ -233,15 +224,9 @@ private fun discoverRouter(context: Context): RouterScan? {
         listOf("totolink").any { it in fingerprintText } -> "TOTOLINK (محتمل)"
         else -> "غير معروفة"
     }
-    // D-Link is configured by the owner as an access point with DHCP disabled.
-    // Probe its known management address independently from the MikroTik gateway.
-    val dlinkIp = "192.168.0.1"
-    val dlinkPorts = listOf(80, 443, 8080, 8443).filter { port ->
-        try { Socket().use { it.connect(InetSocketAddress(dlinkIp, port), 650); true } } catch (_: Exception) { false }
-    }
-    val dlinkWeb = probeAdminPage(dlinkIp, dlinkPorts)
+    // Discover the active default gateway dynamically; do not assume a fixed router address.
     val adminUrl = web.url
-    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.title, web.status, dlinkWeb.url, dlinkWeb.status, dlinkPorts)
+    return RouterScan(address.gateway, address.localIp, address.mask, ports, vendor, "غير متاح من بصمة الصفحة وحدها", adminUrl, web.title, web.status)
 }
 
 private fun activeNetworkAddress(context: Context): NetworkAddress? {
