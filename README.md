@@ -1,4 +1,4 @@
-# AboAdam Router — Version 1.0.17
+# AboAdam Router — Version 1.0.18
 
 ## Version 1.0.16 — interface polish
 - Refreshes the Arabic RTL dashboard with a more consistent premium dark theme.
@@ -56,3 +56,9 @@ Package: `com.aboadam.router`
 - Prevent empty or interrupted scans from establishing the first-seen device baseline.
 - Only valid, non-zero MAC addresses are stored as device identities for new-device alerts.
 - The first valid scan seeds the baseline without sending misleading new-device notifications.
+
+
+## Version 1.0.18 — reliable in-app updates
+- Download update APKs into private internal app storage, not the public Downloads folder.
+- Reject HTML/error responses, incomplete files, invalid APK archives, wrong package IDs, and mismatched version codes before installation.
+- Open Android's per-app unknown-source permission screen when needed, then launch the system package installer with a FileProvider URI.
