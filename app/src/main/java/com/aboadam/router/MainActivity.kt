@@ -77,6 +77,8 @@ private fun RouterHome(context: Context) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر والأجهزة الموجودة على الشبكة.") }
     var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
+    var showAllDevices by remember { mutableStateOf(false) }
+    var showMikrotik by remember { mutableStateOf(false) }
     var monitoring by remember { mutableStateOf(context.getSharedPreferences("device_monitor_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) }
     val scope = rememberCoroutineScope()
 
@@ -85,16 +87,31 @@ private fun RouterHome(context: Context) {
         busy = true
         message = "جارٍ اكتشاف البوابة وفحص صفحة الإدارة..."
         scope.launch {
-            val result = withContext(Dispatchers.IO) { discoverRouter(context) }
-            scan = result
-            if (result != null) {
-                val found = discoverLocalDevices(context.applicationContext, result.localIp, result.gateway, result.mask)
-                val classified = KnownDeviceRegistry(context.applicationContext).classifyAndRemember(found)
-                devices = classified
-                val newlySeen = classified.filter { it.isNew }
-                if (newlySeen.isNotEmpty()) postNewDeviceNotification(context, newlySeen)
-                message = "اكتمل الفحص: تم رصد ${classified.size} جهاز، منها ${newlySeen.size} جهاز جديد. بصمة الراوتر تقديرية."
+            val result = runCatching { withContext(Dispatchers.IO) { discoverRouter(context) } }
+            scan = result.getOrNull()
+            if (result.isFailure) RouterDiagnostics.record(context, "فشل اكتشاف الراوتر", result.exceptionOrNull())
+            if (scan != null) {
+                val scanResult = scan!!
+                val foundResult = runCatching {
+                    withContext(Dispatchers.IO) {
+                        discoverLocalDevices(context.applicationContext, scanResult.localIp, scanResult.gateway, scanResult.mask)
+                    }
+                }
+                if (foundResult.isSuccess) {
+                    val classified = KnownDeviceRegistry(context.applicationContext).classifyAndRemember(foundResult.getOrDefault(emptyList()))
+                    devices = classified
+                    showAllDevices = false
+                    val newlySeen = classified.filter { it.isNew }
+                    if (newlySeen.isNotEmpty()) postNewDeviceNotification(context, newlySeen)
+                    message = "اكتمل الفحص: تم تأكيد ${classified.size} جهاز فقط. لم نعد نعرض عناوين IP غير المستجيبة كأجهزة."
+                    RouterDiagnostics.record(context, "اكتمل فحص الشبكة: ${classified.size} جهاز مؤكد")
+                } else {
+                    devices = emptyList()
+                    message = "تم اكتشاف البوابة، لكن فحص الأجهزة فشل: ${foundResult.exceptionOrNull()?.message ?: "خطأ غير معروف"}"
+                    RouterDiagnostics.record(context, "فشل فحص الأجهزة", foundResult.exceptionOrNull())
+                }
             } else {
+                devices = emptyList()
                 message = "لم يتم العثور على بوابة للشبكة الحالية. تأكد من الاتصال بالراوتر عبر Wi-Fi."
             }
             busy = false
@@ -150,10 +167,27 @@ private fun RouterHome(context: Context) {
                     }
                 }
                 item {
-                    MikrotikConnectPanel(scan?.gateway)
-                    Text("الأجهزة المكتشفة على الشبكة", color = Color.White, fontWeight = FontWeight.Bold)
-                    if (devices.isEmpty()) Text("لم يتم فحص الأجهزة بعد. ابدأ بفحص الشبكة.", color = Muted)
-                    devices.forEach { device -> DeviceCard(device) }
+                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("إدارة MikroTik المتقدمة", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("اختياري — لا تحتاج بيانات الدخول لاكتشاف الشبكة والأجهزة الأساسية.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                                TextButton(onClick = { showMikrotik = !showMikrotik }) { Text(if (showMikrotik) "إخفاء" else "فتح") }
+                            }
+                            if (showMikrotik) MikrotikConnectPanel(scan?.gateway)
+                        }
+                    }
+                    Text("الأجهزة المؤكدة على الشبكة (${devices.size})", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("نعرض الأجهزة التي استجابت فعليًا أو لها سجل ARP مكتمل بعنوان MAC صحيح. لا نملأ القائمة بعناوين متسلسلة.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    if (devices.isEmpty()) Text("لم يتم تأكيد أجهزة بعد. قد تمنع بعض الأجهزة فحص الشبكة؛ قائمة الراوتر الرسمية أدق عند توفرها.", color = Muted)
+                    (if (showAllDevices) devices else devices.take(8)).forEach { device -> DeviceCard(device) }
+                    if (devices.size > 8) {
+                        TextButton(onClick = { showAllDevices = !showAllDevices }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (showAllDevices) "عرض أقل" else "عرض باقي الأجهزة (${devices.size - 8})")
+                        }
+                    }
                 }
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
@@ -178,6 +212,7 @@ private fun RouterHome(context: Context) {
                     FeatureCard(Icons.Default.NetworkCheck, "شبكة الضيوف المؤقتة", "اسم وكلمة مرور مستقلان وتشغيل وإيقاف تلقائي، عند دعم Guest Wi-Fi في الراوتر.")
                     Spacer(Modifier.height(12.dp))
                     Text("الفحص لا يجرب كلمات مرور ولا يتجاوز تسجيل الدخول. ظهور صفحة الإدارة أو منفذ مفتوح لا يعني أن التحكم متاح.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    RouterReportsCard(context)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -362,20 +397,20 @@ private fun probeAdminPage(gateway: String, ports: List<Int>): AdminPageProbe {
 @Composable
 fun MikrotikConnectPanel(discoveredGateway: String?) {
     var host by remember(discoveredGateway) { mutableStateOf(discoveredGateway.orEmpty()) }
-    var username by remember { mutableStateOf("admin") }
+    var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("أدخل بيانات مستخدم قراءة من MikroTik لعرض معلومات الراوتر والأجهزة.") }
+    var status by remember { mutableStateOf("هذا اتصال إداري اختياري بمايكروتيك فقط. إذا لم تكن تملك بيانات الإدارة، اتركه مغلقًا واستخدم اكتشاف الشبكة العادي.") }
     var snapshot by remember { mutableStateOf<RouterOsSnapshot?>(null) }
     val scope = rememberCoroutineScope()
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xD91A2B48)), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("MikroTik RouterOS", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("اتصال قراءة فقط — API TCP المحلي 8728", color = Color(0xFF54D6A3), style = MaterialTheme.typography.labelMedium)
+            Text("اتصال إداري اختياري — لا يلزم لتشغيل التطبيق", color = Color(0xFF54D6A3), style = MaterialTheme.typography.labelMedium)
             OutlinedTextField(host, { host = it }, label = { Text("IP أو اسم الراوتر") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(username, { username = it }, label = { Text("اسم المستخدم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(password, { password = it }, label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            Text("تنبيه أمان: منفذ 8728 يرسل بيانات الدخول دون تشفير. استخدمه فقط على شبكة محلية موثوقة، وأنشئ حسابًا محدود الصلاحيات للقراءة. لا تحفظ كلمة المرور داخل التطبيق.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+            Text("لا تدخل بيانات لا تملكها. الاتصال الحالي بمايكروتيك يحتاج حسابًا إداريًا فعليًا، ومنفذ 8728 غير مشفر؛ لذلك لا تستخدمه عبر الإنترنت أو شبكة غير موثوقة.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
             Button(enabled = !busy && host.isNotBlank() && username.isNotBlank() && password.isNotEmpty(), onClick = {
                 busy = true
                 status = "جارٍ الاتصال والتحقق من بيانات الدخول..."
@@ -391,6 +426,7 @@ fun MikrotikConnectPanel(discoveredGateway: String?) {
                 if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("اتصال وقراءة بيانات الراوتر")
             }
             Text(status, color = Color(0xFF9BAEC4), style = MaterialTheme.typography.bodySmall)
+            Text("ملاحظة: عند فتح D-Link DIR-853 V4B من زر صفحة الإدارة، استخدم صفحة الراوتر نفسها؛ هذا الموديل قد يعرض خانة كلمة مرور فقط ولا يحتاج اسم مستخدم في شاشة الدخول. التطبيق لا يطلب كلمة مرور D-Link داخل هذه الشاشة.", color = Color(0xFF9BAEC4), style = MaterialTheme.typography.bodySmall)
             snapshot?.let { d ->
                 HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
                 Text("هوية الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
@@ -436,4 +472,18 @@ private fun formatTrafficBytes(value: Long): String {
     var index = 0
     while (amount >= 1024.0 && index < units.lastIndex) { amount /= 1024.0; index++ }
     return String.format(java.util.Locale.US, "%.2f %s", amount, units[index])
+}
+
+ 
+@Composable
+private fun RouterReportsCard(context: Context) {
+    var report by remember { mutableStateOf(RouterDiagnostics.buildReport(context)) }
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("التقارير والتشخيص", color = Color.White, fontWeight = FontWeight.Bold)
+            Text("يجمع آخر نتائج الفحص وأخطاء التطبيق مع إصدار التطبيق والجهاز. لا ينسخ كلمات المرور.", color = Muted, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { report = RouterDiagnostics.buildReport(context) }, modifier = Modifier.fillMaxWidth()) { Text("تحديث التقرير") }
+            Button(onClick = { RouterDiagnostics.copyReport(context) }, modifier = Modifier.fillMaxWidth()) { Text("نسخ تقرير التشخيص بالكامل") }
+        }
+    }
 }
