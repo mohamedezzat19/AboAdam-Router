@@ -10,16 +10,24 @@ android {
         applicationId = "com.aboadam.router"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.12"
+        versionCode = 13
+        versionName = "1.0.13"
     }
     buildFeatures { compose = true }
+    sourceSets["main"].res.srcDir(layout.buildDirectory.dir("generated/launcherIcon/res"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
 }
+val prepareLauncherIcon by tasks.registering(Copy::class) {
+    from(rootProject.file("assets/app-icon/abo-adam-router-icon.png"))
+    into(layout.buildDirectory.dir("generated/launcherIcon/res/mipmap-xxxhdpi"))
+    rename { "ic_launcher.png" }
+}
+tasks.named("preBuild").configure { dependsOn(prepareLauncherIcon) }
+
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
