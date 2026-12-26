@@ -32,13 +32,24 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/signing/release.jks" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          if keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS_SECRET" >/dev/null 2>&1; then
-            echo "KEY_ALIAS=$KEY_ALIAS_SECRET" >> "$GITHUB_ENV"
+          ALIASES=$(keytool -list -v -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | sed -n 's/^Alias name: //p')
+          COUNT=$(printf "%s\\n" "$ALIASES" | sed '/^$/d' | wc -l | tr -d ' ')
+          if [ "$COUNT" -eq 1 ]; then
+            DETECTED_ALIAS=$(printf "%s\\n" "$ALIASES" | sed -n '1p')
+            echo "KEY_ALIAS=$DETECTED_ALIAS" >> "$GITHUB_ENV"
+            echo "Detected the single private-key alias in the keystore."
+          elif [ "$COUNT" -gt 1 ]; then
+            if printf "%s\\n" "$ALIASES" | grep -Fxq "$KEY_ALIAS_SECRET"; then
+              echo "KEY_ALIAS=$KEY_ALIAS_SECRET" >> "$GITHUB_ENV"
+              echo "Selected the configured alias from the keystore."
+            else
+              echo "Keystore contains multiple aliases; configured KEY_ALIAS does not match."
+              printf "Available aliases: %s\\n" "$ALIASES"
+              exit 1
+            fi
           else
-            ALIASES=$(keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | awk -F, '/PrivateKeyEntry/ {gsub(/^ +| +$/,"",$1); print $1}')
-            COUNT=$(printf "%s\n" "$ALIASES" | sed '/^$/d' | wc -l)
-            if [ "$COUNT" -ne 1 ]; then echo "KEY_ALIAS does not match and keystore has multiple aliases"; exit 1; fi
-            echo "KEY_ALIAS=$ALIASES" >> "$GITHUB_ENV"
+            echo "No key alias found. Check KEYSTORE_BASE64 and KEYSTORE_PASSWORD."
+            exit 1
           fi
       - name: Build signed release APK
         run: gradle assembleRelease
