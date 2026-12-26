@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -96,6 +99,12 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-release.apk "AboAdam-Router-v${{ steps.app.outputs.name }}.apk"
           if gh release view latest >/dev/null 2>&1; then
+            # Keep the latest release unambiguous: remove older APK assets before uploading this build.
+            gh release view latest --json assets --jq '.assets[].name' | while IFS= read -r asset; do
+              case "$asset" in
+                AboAdam-Router-v*.apk) gh release delete-asset latest "$asset" --yes || true ;;
+              esac
+            done
             gh release upload latest "AboAdam-Router-v${{ steps.app.outputs.name }}.apk" --clobber
             gh release edit latest --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes "Automatic signed update for AboAdam Router. Version code: ${{ steps.app.outputs.code }}."
           else
