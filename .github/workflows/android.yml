@@ -24,31 +24,43 @@ jobs:
           KEY_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           test -n "$KEYSTORE_BASE64" || (echo "Missing KEYSTORE_BASE64" && exit 1)
           test -n "$KEYSTORE_PASSWORD" || (echo "Missing KEYSTORE_PASSWORD" && exit 1)
           test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD" && exit 1)
           mkdir -p "$RUNNER_TEMP/signing"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
+          test -s "$RUNNER_TEMP/signing/release.jks"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/signing/release.jks" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-          ALIASES=$(keytool -list -v -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | sed -n 's/^Alias name: //p')
-          COUNT=$(printf "%s\\n" "$ALIASES" | sed '/^$/d' | wc -l | tr -d ' ')
+
+          if ! KEYTOOL_OUTPUT="$(keytool -list -v -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>&1)"; then
+            echo "Could not open the signing keystore. Check KEYSTORE_BASE64 and KEYSTORE_PASSWORD."
+            exit 1
+          fi
+
+          ALIASES="$(printf '%s\n' "$KEYTOOL_OUTPUT" | sed -n 's/^[[:space:]]*Alias name:[[:space:]]*//p')"
+          if [ -z "$ALIASES" ]; then
+            KEYTOOL_LIST="$(keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>&1)"
+            ALIASES="$(printf '%s\n' "$KEYTOOL_LIST" | awk -F, '/PrivateKeyEntry/ {gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1}')"
+          fi
+
+          COUNT="$(printf '%s\n' "$ALIASES" | sed '/^[[:space:]]*$/d' | wc -l | tr -d ' ')"
           if [ "$COUNT" -eq 1 ]; then
-            DETECTED_ALIAS=$(printf "%s\\n" "$ALIASES" | sed -n '1p')
+            DETECTED_ALIAS="$(printf '%s\n' "$ALIASES" | sed -n '1p' | tr -d '\r')"
             echo "KEY_ALIAS=$DETECTED_ALIAS" >> "$GITHUB_ENV"
-            echo "Detected the single private-key alias in the keystore."
+            echo "Detected the single signing alias in the keystore."
           elif [ "$COUNT" -gt 1 ]; then
-            if printf "%s\\n" "$ALIASES" | grep -Fxq "$KEY_ALIAS_SECRET"; then
+            if printf '%s\n' "$ALIASES" | grep -Fxq "$KEY_ALIAS_SECRET"; then
               echo "KEY_ALIAS=$KEY_ALIAS_SECRET" >> "$GITHUB_ENV"
-              echo "Selected the configured alias from the keystore."
+              echo "Selected the configured signing alias."
             else
-              echo "Keystore contains multiple aliases; configured KEY_ALIAS does not match."
-              printf "Available aliases: %s\\n" "$ALIASES"
+              echo "Keystore contains multiple aliases and KEY_ALIAS does not match one of them."
               exit 1
             fi
           else
-            echo "No key alias found. Check KEYSTORE_BASE64 and KEYSTORE_PASSWORD."
+            echo "No signing alias found in the decoded keystore."
             exit 1
           fi
       - name: Build signed release APK
