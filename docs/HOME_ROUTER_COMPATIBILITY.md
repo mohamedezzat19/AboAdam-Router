@@ -131,3 +131,87 @@ D-Link DIR-853 note: D-Link's DIR-853 product line has multiple hardware/firmwar
 - **Regression checked:** previously supported firmware variants still pass.
 
 No password guessing, authentication bypass, or invented client/device records. If the exact model is not supported, the app opens its genuine admin page and keeps unsupported feature controls unavailable.
+
+## Newly verified device inventory — 26 Dec 2026
+
+The following exact retail/provider listings were checked against provider product pages. These additions expand the catalogue beyond fixed-line DSL routers. A product-store listing means the item is sold through that provider's shop; it does not automatically mean it is the router supplied with every broadband plan.
+
+### WE / Telecom Egypt — additional devices
+
+| Exact model | Type | Evidence / classification |
+|---|---|---|
+| ZTE K10 Home 4G | LTE Cat 4 home router | Official WE product page; model and 4G category explicitly named. |
+| Nokia AC1200 Wi-Fi Mesh Beacon | Mesh node | Official WE home-device catalogue; accessory/mesh, not the DSL modem. |
+| TP-Link AC1750 Dual Band Mesh Wi-Fi Range Extender | Wi-Fi extender | Official WE home-device catalogue; extender, not a router. |
+| TP-Link AC750 Wi-Fi Range Extender | Wi-Fi extender | Official WE home-device catalogue; extender, not a router. |
+
+Sources:
+- https://www.te.eg/en/web/guest/w/4g-cat4-router-k10-home
+- https://www.te.eg/en/personal/home/one-home/annually
+
+### e& Egypt — additional retail and mobile-router devices
+
+| Exact model | Type | Evidence / classification |
+|---|---|---|
+| D-Link DSL-245G | VDSL2 router | Official e& Egypt D-Link shop listing. |
+| D-Link DWR-M961 CAT6 With B41 | 4G/LTE router | Official e& Egypt D-Link shop listing; verify exact regional hardware revision. |
+| D-Link DWR-M920 With B41 | 4G/LTE router | Official e& Egypt D-Link shop listing; verify exact regional hardware revision. |
+| ZTE MF937 CAT4 | Portable 4G hotspot | Official e& Egypt shop listing. |
+| ZTE U10E CAT4 | Portable 4G hotspot | Official e& Egypt ZTE catalogue listing. |
+| ZTE U20 CAT6 | Portable 4.5G hotspot | Official e& Egypt shop listing. |
+| ZTE MF971R CAT6 | Portable 4.5G hotspot | Official e& Egypt shop listing. |
+| ZTE MF920V1A | Portable 4G hotspot | Official e& Egypt shop listing. |
+| ZTE MF79U 2 | USB 4G Wi-Fi modem | Official e& Egypt shop listing; USB modem/hotspot, not a full home gateway. |
+| Sico S50 Cat6 | 4.5G router | Official e& Egypt shop brand catalogue listing. |
+| ZTE H196A Dual Band | Mesh repeater | Official e& Egypt ZTE catalogue listing; repeater, not the primary router. |
+
+Sources:
+- https://www.etisalat.com.eg/eshop2/brand/D-Link?brandId=66&recommendation=false
+- https://www.etisalat.com.eg/eshop2/brand/ZTE?brandId=65&recommendation=false
+- https://www.etisalat.com.eg/eshop2/product/ZTE-4G-I-Modem-MF937-CAT4?pid=83270
+- https://www.etisalat.com.eg/eshop2/product/ZTE-4.5G-I-Modem-U20-CAT6?pid=129057
+- https://www.etisalat.com.eg/eshop2/product/ZTE-4.5G-I-Modem-MF971R-CAT6?pid=5015
+- https://www.etisalat.com.eg/eshop2/product/ZTE-4G-I-Modem-MF920V1A?pid=5014
+- https://www.etisalat.com.eg/eshop2/product/ZTE-4G-USB-Wifi-MF79U-2?pid=5164
+- https://www.etisalat.com.eg/eshop2/brand/Sico?brandId=67&recommendation=false
+
+### Vodafone Egypt — fibre/compound equipment
+
+| Exact model / family | Type | Evidence / classification |
+|---|---|---|
+| Huawei HG8245W5-6T | FTTH ONT/router variant | Vodafone Egypt support page references this model in its fibre-router guidance; applies to the described compound/fibre context, not a nationwide universal supply claim. |
+| Other Vodafone fibre gateways | FTTH ONT/router | Exact model not disclosed consistently; capture label and firmware before adding a model-specific adapter. |
+
+Source:
+- https://web.vodafone.com.eg/ar/hc-support
+
+### du — model changes and ISP-specific variants
+
+The official du support page lists E5400, WRT3200, Velop dual-band and Velop tri-band. Customer reports from 2025 mention Linksys WHW0103 and an ISP-specific SPNMX56 / MX5500-family Wi-Fi 6 unit. Keep those as **community-reported delivered hardware**, not as a guaranteed official model for every du subscriber; packages and stock can change.
+
+Source:
+- https://www.du.ae/personal/support/articledetail?artid=PROD-50749&lang=en-US
+- https://www.reddit.com/r/dubai/comments/1iw5alz
+
+### e& UAE — current generation
+
+| Exact model / family | Type | Evidence / classification |
+|---|---|---|
+| Managed Wi-Fi 7 router — manufacturer/model undisclosed | Fibre router | e& UAE Fibre+ announcement says eligible plans receive a Wi-Fi 7 router, but the public announcement does not identify its make/model. Do not invent a model number. |
+| Home Wireless 5G CPE — model varies/not published | 5G home router | Provider offer confirms 5G home wireless hardware, but the cited public page does not identify a universal exact model. |
+
+Sources:
+- https://www.eand.com/en/news/13-may-26-home-connectivity-with-fibre.html
+- https://www.eand.ae/en/c/home/full-home-wifi.html
+
+## Important scope separation
+
+- **Primary routers/gateways:** manage the LAN, DHCP, Wi-Fi and WAN connection.
+- **ONTs:** terminate fibre; some are combined ONT/router gateways, others are bridge-only. Identify the actual role before enabling controls.
+- **Mesh nodes/repeaters/extenders:** extend Wi-Fi and may be managed by a controller/app; do not classify them as the main router.
+- **Portable hotspots/USB modems:** have a smaller feature set and often a different admin API from home DSL routers.
+- **ISP-specific firmware:** the same retail model can have a different login flow and API under an ISP build. Treat each firmware as a separate compatibility target.
+
+## Current completeness status
+
+This catalogue is broader, but still not a complete census of all router models ever distributed in Egypt or the UAE. Provider pages frequently omit exact model identifiers for standard routers, fibre ONTs, mesh nodes and 5G CPE. Those entries intentionally remain unidentified instead of being filled with guesses. The next useful additions require exact device labels, official archived offers, or verified customer-unit photographs plus model/firmware information.
