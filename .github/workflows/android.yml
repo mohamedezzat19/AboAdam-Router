@@ -29,14 +29,19 @@ jobs:
           test -n "$KEYSTORE_PASSWORD" || (echo "Missing KEYSTORE_PASSWORD" && exit 1)
           test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD" && exit 1)
           mkdir -p "$RUNNER_TEMP/signing"
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
-          test -s "$RUNNER_TEMP/signing/release.jks"
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"; then
+            echo "KEYSTORE_BASE64 is not valid Base64."
+            exit 1
+          fi
+          test -s "$RUNNER_TEMP/signing/release.jks" || (echo "Decoded keystore file is empty." && exit 1)
           echo "KEYSTORE_PATH=$RUNNER_TEMP/signing/release.jks" >> "$GITHUB_ENV"
           echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
           if ! KEYTOOL_OUTPUT="$(keytool -list -v -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>&1)"; then
-            echo "Could not open the signing keystore. Check KEYSTORE_BASE64 and KEYSTORE_PASSWORD."
+            echo "Keystore could not be opened. Safe keytool diagnostic:"
+            printf '%s\n' "$KEYTOOL_OUTPUT" | sed -E 's/(password|storepass)[^:]*:.*/\1: [REDACTED]/Ig' | head -n 4
+            echo "Check that KEYSTORE_BASE64 contains the complete original keystore file and KEYSTORE_PASSWORD is its store password."
             exit 1
           fi
 
