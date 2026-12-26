@@ -89,7 +89,6 @@ private fun RouterHome(context: Context) {
     var message by remember { mutableStateOf("اتصل بشبكة Wi-Fi ثم ابدأ الفحص.") }
     var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
     var showDevices by remember { mutableStateOf(false) }
-    var showMikrotik by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var monitoring by remember { mutableStateOf(context.getSharedPreferences("device_monitor_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) }
     val scope = rememberCoroutineScope()
@@ -254,8 +253,6 @@ private fun RouterHome(context: Context) {
                             scan?.adminUrl?.takeIf { it.isNotBlank() }?.let { url ->
                                 OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) { Text("فتح صفحة إدارة الراوتر") }
                             }
-                            OutlinedButton(onClick = { showMikrotik = !showMikrotik }, modifier = Modifier.fillMaxWidth()) { Text(if (showMikrotik) "إخفاء MikroTik" else "إدارة MikroTik (اختياري)") }
-                            if (showMikrotik) MikrotikConnectPanel(scan?.gateway)
                         }
                     }
                     else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
@@ -522,88 +519,6 @@ private fun probeAdminPage(gateway: String, ports: List<Int>): AdminPageProbe {
 }
 
 
-@Composable
-fun MikrotikConnectPanel(discoveredGateway: String?) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var host by remember(discoveredGateway) { mutableStateOf(discoveredGateway.orEmpty()) }
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("هذا اتصال إداري اختياري بمايكروتيك فقط. إذا لم تكن تملك بيانات الإدارة، اتركه مغلقًا واستخدم اكتشاف الشبكة العادي.") }
-    var snapshot by remember { mutableStateOf<RouterOsSnapshot?>(null) }
-    val scope = rememberCoroutineScope()
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xD91A2B48)), shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("MikroTik RouterOS", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Text("اتصال إداري اختياري — لا يلزم لتشغيل التطبيق", color = Color(0xFF54D6A3), style = MaterialTheme.typography.labelMedium)
-            OutlinedTextField(host, { host = it }, label = { Text("IP أو اسم الراوتر") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(username, { username = it }, label = { Text("اسم المستخدم") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(password, { password = it }, label = { Text("كلمة المرور") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-            Text("لا تدخل بيانات لا تملكها. الاتصال الحالي بمايكروتيك يحتاج حسابًا إداريًا فعليًا، ومنفذ 8728 غير مشفر؛ لذلك لا تستخدمه عبر الإنترنت أو شبكة غير موثوقة.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
-            Button(enabled = !busy && host.isNotBlank() && username.isNotBlank() && password.isNotEmpty(), onClick = {
-                busy = true
-                status = "جارٍ الاتصال والتحقق من بيانات الدخول..."
-                val secret = password.toCharArray()
-                password = ""
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) { runCatching { RouterOsApi(host.trim()).readSnapshot(username.trim(), secret) } }
-                    result.onSuccess { snapshot = it; status = "تم الاتصال بنجاح. البيانات التالية مقروءة من الراوتر مباشرة."; RouterDiagnostics.record(context, "نجح الاتصال الإداري بمايكروتيك") }
-                        .onFailure { snapshot = null; status = "فشل الاتصال: " + (it.message ?: "تحقق من IP والمنفذ والصلاحيات."); RouterDiagnostics.record(context, "فشل الاتصال بمايكروتيك", it) }
-                    busy = false
-                }
-            }, modifier = Modifier.fillMaxWidth()) {
-                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("اتصال وقراءة بيانات الراوتر")
-            }
-            Text(status, color = Color(0xFF9BAEC4), style = MaterialTheme.typography.bodySmall)
-            Text("ملاحظة: عند فتح D-Link DIR-853 V4B من زر صفحة الإدارة، استخدم صفحة الراوتر نفسها؛ هذا الموديل قد يعرض خانة كلمة مرور فقط ولا يحتاج اسم مستخدم في شاشة الدخول. التطبيق لا يطلب كلمة مرور D-Link داخل هذه الشاشة.", color = Color(0xFF9BAEC4), style = MaterialTheme.typography.bodySmall)
-            snapshot?.let { d ->
-                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                Text("هوية الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
-                RouterInfoLine("الاسم", d.identity["name"])
-                RouterInfoLine("الموديل", d.resources["board-name"])
-                RouterInfoLine("RouterOS", d.resources["version"])
-                RouterInfoLine("المعمارية", d.resources["architecture-name"])
-                RouterInfoLine("مدة التشغيل", d.resources["uptime"])
-                RouterInfoLine("CPU", d.resources["cpu-load"]?.plus("%"))
-                RouterInfoLine("الذاكرة الحرة", d.resources["free-memory"]?.let { v -> v.toLongOrNull()?.let { String.format("%.1f MB", it / 1048576.0) } ?: v })
-                Text("عقود DHCP (" + d.leases.size + ")", color = Color.White, fontWeight = FontWeight.Bold)
-                d.leases.forEach { RouterInfoLine(it["host-name"] ?: "جهاز بدون اسم", listOfNotNull(it["address"], it["mac-address"], it["status"]).joinToString(" • ")) }
-                Text("جدول ARP (" + d.arp.size + ")", color = Color.White, fontWeight = FontWeight.Bold)
-                d.arp.take(40).forEach { RouterInfoLine(it["address"] ?: "IP غير معروف", listOfNotNull(it["mac-address"], it["interface"]).joinToString(" • ")) }
-                if (d.arp.size > 40) Text("تم عرض أول 40 سجلًا فقط.", color = Color(0xFF9BAEC4))
-                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-                Text("إجمالي حركة واجهات الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
-                Text("عدادات تراكمية للواجهات منذ تشغيل الراوتر أو آخر تصفير للعدادات؛ ليست استهلاكًا شهريًا ولا تفصيلًا لكل جهاز.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
-                if (d.interfaces.isEmpty()) Text("الراوتر لم يُرجع عدادات الواجهات أو أن صلاحية القراءة غير متاحة.", color = Color(0xFF9BAEC4))
-                d.interfaces.forEach { row ->
-                    val rx = row["rx-byte"]?.toLongOrNull()
-                    val tx = row["tx-byte"]?.toLongOrNull()
-                    RouterInfoLine(row["name"] ?: "واجهة", "↓ " + (rx?.let { formatTrafficBytes(it) } ?: "—") + "  ↑ " + (tx?.let { formatTrafficBytes(it) } ?: "—"))
-                    Text("الحالة: " + (row["running"] ?: "غير معروفة") + " • النوع: " + (row["type"] ?: "—"), color = Color(0xFF9BAEC4), style = MaterialTheme.typography.labelSmall)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RouterInfoLine(label: String, value: String?) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Text(label, color = Color(0xFF9BAEC4), modifier = Modifier.weight(1f))
-        Text(value ?: "غير متاح", color = Color.White, modifier = Modifier.weight(1f))
-    }
-}
-
-private fun formatTrafficBytes(value: Long): String {
-    if (value < 0) return "—"
-    val units = listOf("B", "KB", "MB", "GB", "TB")
-    var amount = value.toDouble()
-    var index = 0
-    while (amount >= 1024.0 && index < units.lastIndex) { amount /= 1024.0; index++ }
-    return String.format(java.util.Locale.US, "%.2f %s", amount, units[index])
-}
-
- 
 @Composable
 private fun RouterReportsCard(context: Context) {
     var report by remember { mutableStateOf(RouterDiagnostics.buildReport(context)) }
