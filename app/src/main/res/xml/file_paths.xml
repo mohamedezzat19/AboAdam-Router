@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-files-path name="router_downloads" path="Download/" />
+    <files-path name="router_internal_updates" path="updates/" />
 </paths>
