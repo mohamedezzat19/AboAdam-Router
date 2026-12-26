@@ -93,7 +93,7 @@ These are additional retail models/families to investigate, not claims of ISP su
 
 | Brand | Model / family leads | Notes |
 |---|---|---|
-| D-Link | DIR-853 V4; DIR-825M; DIR-X1860; R15; COVR; DWR cellular family; DSL-224 | **DIR-853 V4 is the user-confirmed target name. Do not append “B”.** Its exact hardware revision and firmware build must be read from the device label/admin page before implementing a matching adapter. |
+| D-Link | DIR-853 (owner label: H/W A4, F/W 2.00(ET)); DIR-825M; DIR-X1860; R15; COVR; DWR cellular family; DSL-224 | **The owner supplied the exact DIR-853 label: H/W Ver. A4 and F/W 2.00(ET).** A previous conversation called it “DIR-853 V4”; the physical label now takes precedence for implementation. Do not append “B”, and do not assume that V4 and H/W A4 are interchangeable revision names without vendor documentation. |
 | TP-Link | Archer VR300, VR400, VR600, VX1800v; TD-W9950, TD-W9960, TD-W8961N; Archer AX / Deco families | Separate DSL gateways, Ethernet routers, and mesh devices; firmware region matters. |
 | Huawei | DG8045, DN8245V, HG630 V2, EchoLife / Home Gateway families, H153-381 | Do not treat family names as exact models; confirm suffix and firmware. |
 | ZTE | ZXHN H168N, ZXHN H188A, ZXHN H188A V2, G5TS, ZXHN F-series ONT/gateway families | Hardware and ISP firmware variants need separate tests. |
@@ -101,7 +101,7 @@ These are additional retail models/families to investigate, not claims of ISP su
 | Nokia / FiberHome / Sercomm / Zyxel | ISP fibre ONT/router families | Candidate manufacturers only; add exact models when a local ISP/device source confirms them. |
 | Tenda / TOTOLINK | Home routers and mesh families | Retail compatibility track; exact models to be added from regional catalogues and tested units. |
 
-D-Link DIR-853 note: D-Link's DIR-853 product line has multiple hardware/firmware families in different regions. Never assume that firmware for one revision applies to another. The catalogue entry stays exactly **DIR-853 V4** as supplied by the user; the physical label/admin information is required before selecting a firmware-specific implementation. Treat legacy/security status separately from compatibility.
+D-Link DIR-853 note: D-Link's DIR-853 product line has multiple hardware/firmware families in different regions. Never assume that firmware for one revision applies to another. The owner's current physical label identifies **DIR-853, H/W A4, F/W 2.00(ET)**. This is the implementation record. Keep the earlier “V4” wording as an unverified historical alias only until D-Link documentation confirms its relationship to A4. Treat legacy/security status separately from compatibility.
 
 ## Inventory expansion rules
 
@@ -261,3 +261,51 @@ These entries come from labels supplied by the owner. They confirm the exact har
 ### Security and data-handling note
 
 Credentials and unique device identifiers were present in the submitted label text. They are deliberately not copied into this repository, app source, issue reports, or public documentation. Since working Wi-Fi and administrator credentials were pasted into a chat, change both the router administrator password and Wi-Fi password from the router's trusted local admin interface. Never store default or user passwords in the compatibility catalogue.
+
+
+## Owner-confirmed physical devices — 26 Dec 2026
+
+These entries were transcribed from labels supplied by the owner. Serial numbers, MAC addresses, Wi-Fi passwords, router passwords, and mydlink identifiers are intentionally excluded from this public repository.
+
+| Exact printed model | Device class | Owner-confirmed hardware / firmware | Management address | Implementation state |
+|---|---|---|---|---|
+| TP-Link TL-WA850RE | 300Mbps Wi-Fi range extender | Label identifies model TL-WA850RE; hardware/firmware revision not fully confirmed from the provided label | http://tplinkrepeater.net | Inventory only; do not classify as the main gateway router |
+| ZTE ZXHN H168N | VDSL CPE / Wi-Fi router | Label identifies ZXHN H168N; dated July 2021 | Not recorded | Inventory only; exact firmware and login flow remain to be tested |
+| D-Link DIR-853 | Dual-band home router | H/W Ver. A4; F/W Ver. 2.00(ET) | 192.168.0.1 (label supplied by owner; runtime gateway discovery remains dynamic) | Exact owner label recorded; authenticated client API and write controls untested |
+
+### Model naming and privacy rules
+
+- For the D-Link unit, use the printed model **DIR-853** and store **H/W A4** and **F/W 2.00(ET)** in separate fields. Do not silently convert the hardware revision into a “V4” model suffix.
+- The earlier name “DIR-853 V4” is retained only as an unverified historical alias until official D-Link documentation confirms equivalence.
+- The TP-Link TL-WA850RE is a range extender, not a primary router. Its repeater management host is not a guarantee that the app can configure every setting.
+- Never commit owner MAC addresses, serial numbers, SSIDs, Wi-Fi passwords, router admin passwords, mydlink IDs, or other account/device secrets to source control.
+- A label-confirmed inventory entry is not equivalent to a tested integration. Login, read-only data, and every write capability must pass separate tests on the exact firmware.
+
+## Feature research and implementation backlog
+
+The following feature groups were compared with TP-Link Tether, LuCI Mobile, and YALA. These are product ideas and compatibility-gated backlog items, not claims that they already work on every AboAdam-supported router.
+
+1. Unified network dashboard with connection state, uptime, and traffic history.
+2. Router and range-extender classification kept distinct.
+3. Searchable connected-device list by name, IP, or MAC.
+4. Device identity labels and vendor hints with confidence levels.
+5. Per-device traffic history where the router exposes counters.
+6. Device access pause/block only through a verified router API.
+7. Scheduled access rules and parental profiles only where supported.
+8. Guest Wi-Fi setup with isolation only where the router supports it.
+9. Wi-Fi QR sharing without exposing passwords in diagnostics or logs.
+10. Wireless channel congestion scan where supported by the router.
+11. Router-side internet diagnostics: ping, DNS, and route checks when an API exists.
+12. Connection quality and speed-test reporting with clear measurement source.
+13. Security review for HTTP admin pages, exposed management ports, and weak configuration warnings.
+14. Configuration backup/export with secrets redacted by default.
+15. Firmware update availability checks using exact model, hardware revision, region, and firmware family.
+16. DHCP reservations and device naming where the router API supports them.
+17. Network activity timeline and owner notifications for newly verified clients.
+18. Multi-router profiles with isolated credentials and per-device capability maps.
+19. Local encrypted credential storage and optional biometric re-authentication before sensitive changes.
+20. Self-device lockout protection and rollback checks before applying firewall or access-control changes.
+
+### Single-entry navigation rule
+
+Every feature must have one canonical destination. Dashboard summaries may show status, but must not create duplicate shortcuts that open the same screen. Security, diagnostics, reports, and general settings must remain distinct destinations only when each provides a genuinely different task. Remove duplicate controls rather than renaming them.
