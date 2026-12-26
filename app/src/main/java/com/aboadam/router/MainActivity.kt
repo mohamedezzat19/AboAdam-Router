@@ -406,6 +406,16 @@ fun MikrotikConnectPanel(discoveredGateway: String?) {
                 Text("جدول ARP (" + d.arp.size + ")", color = Color.White, fontWeight = FontWeight.Bold)
                 d.arp.take(40).forEach { RouterInfoLine(it["address"] ?: "IP غير معروف", listOfNotNull(it["mac-address"], it["interface"]).joinToString(" • ")) }
                 if (d.arp.size > 40) Text("تم عرض أول 40 سجلًا فقط.", color = Color(0xFF9BAEC4))
+                HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+                Text("إجمالي حركة واجهات الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("عدادات تراكمية للواجهات منذ تشغيل الراوتر أو آخر تصفير للعدادات؛ ليست استهلاكًا شهريًا ولا تفصيلًا لكل جهاز.", color = Color(0xFFFFC857), style = MaterialTheme.typography.bodySmall)
+                if (d.interfaces.isEmpty()) Text("الراوتر لم يُرجع عدادات الواجهات أو أن صلاحية القراءة غير متاحة.", color = Color(0xFF9BAEC4))
+                d.interfaces.forEach { row ->
+                    val rx = row["rx-byte"]?.toLongOrNull()
+                    val tx = row["tx-byte"]?.toLongOrNull()
+                    RouterInfoLine(row["name"] ?: "واجهة", "↓ " + (rx?.let { formatTrafficBytes(it) } ?: "—") + "  ↑ " + (tx?.let { formatTrafficBytes(it) } ?: "—"))
+                    Text("الحالة: " + (row["running"] ?: "غير معروفة") + " • النوع: " + (row["type"] ?: "—"), color = Color(0xFF9BAEC4), style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }
@@ -417,4 +427,13 @@ private fun RouterInfoLine(label: String, value: String?) {
         Text(label, color = Color(0xFF9BAEC4), modifier = Modifier.weight(1f))
         Text(value ?: "غير متاح", color = Color.White, modifier = Modifier.weight(1f))
     }
+}
+
+private fun formatTrafficBytes(value: Long): String {
+    if (value < 0) return "—"
+    val units = listOf("B", "KB", "MB", "GB", "TB")
+    var amount = value.toDouble()
+    var index = 0
+    while (amount >= 1024.0 && index < units.lastIndex) { amount /= 1024.0; index++ }
+    return String.format(java.util.Locale.US, "%.2f %s", amount, units[index])
 }
