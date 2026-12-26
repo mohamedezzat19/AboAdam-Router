@@ -48,7 +48,8 @@ class DeviceMonitorWorker(
             val newDevices = classified.filter { it.isNew }
             if (newDevices.isNotEmpty()) notifyBackgroundNewDevices(applicationContext, newDevices)
             Result.success()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            RouterDiagnostics.record(applicationContext, "فشل فحص الأجهزة في الخلفية", error)
             Result.retry()
         }
     }
