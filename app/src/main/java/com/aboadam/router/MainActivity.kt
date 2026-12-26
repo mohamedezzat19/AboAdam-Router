@@ -88,7 +88,8 @@ private fun RouterHome(context: Context) {
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("اتصل بشبكة Wi-Fi ثم ابدأ الفحص.") }
     var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
-    var showDevices by remember { mutableStateOf(false) }
+    var deviceQuery by remember { mutableStateOf("") }
+    var showAllDevices by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     var monitoring by remember { mutableStateOf(context.getSharedPreferences("device_monitor_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) }
     val scope = rememberCoroutineScope()
@@ -149,7 +150,6 @@ private fun RouterHome(context: Context) {
         ) { inset ->
             Box(Modifier.fillMaxSize().padding(inset)) {
                 SkyBackdrop()
-                if (showDevices) DevicesPopup(devices) { showDevices = false }
                 when (tab) {
                     0 -> LazyColumn(
                         Modifier.fillMaxSize().padding(horizontal = 18.dp),
@@ -189,42 +189,44 @@ private fun RouterHome(context: Context) {
                             }
                         }
                         item {
-                            Text("الوصول السريع", color = Color.White, fontWeight = FontWeight.Bold)
-                            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
-                                modifier = Modifier.height(184.dp),
-                                userScrollEnabled = false,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                item { DashboardAction("الأجهزة", Icons.Default.Devices) { tab = 1 } }
-                                item { DashboardAction("الراوتر", Icons.Default.Router) { tab = 2 } }
-                                item { DashboardAction("الحماية", Icons.Default.Security) { tab = 3 } }
-                                item { DashboardAction("التقارير", Icons.Default.Assessment) { tab = 3 } }
-                            }
-                        }
-                        item {
                             Text("ملخص الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
                             InfoCard("الشركة المحتملة", scan?.vendor ?: "غير معروفة")
                             InfoCard("الموديل", scan?.modelHint ?: "غير محدد بعد")
                         }
                     }
                     1 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
-                        item { Text("الأجهزة المتصلة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                        item {
+                            Text("الأجهزة على الشبكة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("الأجهزة التي أمكن التحقق من عنوان MAC الخاص بها.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
                         item {
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text(devices.size.toString(), color = Accent, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
-                                    Text("عناوين استجابت للفحص. لا نعتبرها كلها أجهزة مستقلة دون MAC صالح أو تأكيد من الراوتر.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                                    Button(onClick = { showDevices = true }, enabled = devices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("فتح قائمة الأجهزة") }
-                                    OutlinedButton(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("إعادة الفحص") }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("أجهزة مؤكدة مبدئيًا", color = Muted)
+                                        Text(devices.size.toString(), color = Accent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedTextField(value = deviceQuery, onValueChange = { deviceQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("بحث بالاسم أو IP أو MAC") },
+                                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Accent, unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted, cursorColor = Accent))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        TextButton(onClick = { startScan() }, enabled = !busy) { Icon(Icons.Default.NetworkCheck, null); Spacer(Modifier.width(6.dp)); Text(if (busy) "جارٍ الفحص" else "تحديث القائمة") }
+                                        TextButton(onClick = { deviceQuery = ""; showAllDevices = !showAllDevices }) { Text(if (showAllDevices) "عرض الأقل" else "عرض الكل") }
+                                    }
                                 }
                             }
                         }
                         item {
-                            Text("أحدث النتائج", color = Color.White, fontWeight = FontWeight.Bold)
-                            devices.take(4).forEach { DeviceCard(it) }
-                            if (devices.isEmpty()) Text("لا توجد نتائج بعد. ابدأ الفحص من الرئيسية.", color = Muted)
+                            val filtered = devices.filter { device ->
+                                val query = deviceQuery.trim()
+                                query.isEmpty() || (device.hostname?.contains(query, true) == true) || device.ipAddress.contains(query, true) || (device.macAddress?.contains(query, true) == true)
+                            }
+                            val visible = if (showAllDevices) filtered else filtered.take(6)
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("النتائج (" + filtered.size + ")", color = Color.White, fontWeight = FontWeight.Bold)
+                                visible.forEach { DeviceCard(it) }
+                                if (filtered.isEmpty()) Text(if (devices.isEmpty()) "ابدأ فحص الشبكة لعرض الأجهزة." else "لا توجد نتائج مطابقة للبحث.", color = Muted)
+                                if (!showAllDevices && filtered.size > visible.size) TextButton(onClick = { showAllDevices = true }) { Text("عرض أجهزة إضافية") }
+                            }
                         }
                     }
                     2 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
@@ -246,6 +248,27 @@ private fun RouterHome(context: Context) {
                         }
                         item { InfoCard("منافذ الراوتر المستجيبة", scan?.openPorts?.takeIf { it.isNotEmpty() }?.joinToString(" • ") ?: "لم يتم رصد منافذ الإدارة المعتادة") }
                         item { InfoCard("استجابة الصفحة", scan?.httpStatus?.let { "HTTP " + it } ?: "—") }
+                        item {
+                            Text("أجهزتك المسجلة", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text("تسجيل الموديل لا يعني أن التحكم فيه أصبح مدعومًا بعد.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        items(ownerRouterInventory.size) { index ->
+                            val entry = ownerRouterInventory[index]
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Default.Router, null, tint = Accent)
+                                        Spacer(Modifier.width(8.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(entry.brand + " " + entry.model, color = Color.White, fontWeight = FontWeight.Bold)
+                                            Text(entry.category + " • " + entry.connection, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    Text(entry.supportLevel, color = Amber, style = MaterialTheme.typography.labelMedium)
+                                    Text(entry.notes, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                         item {
                             Text("ملاحظة: اسم الشركة تقديري حسب بصمة صفحة الإدارة، والموديل الدقيق لا يُعلن إلا بعد قراءته من واجهة موثوقة.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
@@ -273,7 +296,7 @@ private fun RouterHome(context: Context) {
                         }
                         item { RouterReportsCard(context) }
                         item { UpdateManagerCard() }
-                        item { FeatureCard(Icons.Default.Security, "الحماية", "وظائف الحظر والتحكم تعتمد على دعم الراوتر وصلاحيات المالك.") }
+                        item { FeatureCard(Icons.Default.Security, "حالة الحماية", "فحص أمان الاتصال وصفحة الإدارة فقط حاليًا؛ لا ندّعي وجود حظر للأجهزة دون دعم مؤكد من الراوتر.") }
                     }
                 }
             }
@@ -526,8 +549,7 @@ private fun RouterReportsCard(context: Context) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("التقارير والتشخيص", color = Color.White, fontWeight = FontWeight.Bold)
             Text("يجمع آخر نتائج الفحص وأخطاء التطبيق مع إصدار التطبيق والجهاز. لا ينسخ كلمات المرور.", color = Muted, style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = { report = RouterDiagnostics.buildReport(context) }, modifier = Modifier.fillMaxWidth()) { Text("تحديث التقرير") }
-            Button(onClick = { RouterDiagnostics.copyReport(context) }, modifier = Modifier.fillMaxWidth()) { Text("نسخ تقرير التشخيص بالكامل") }
+            Button(onClick = { report = RouterDiagnostics.buildReport(context); RouterDiagnostics.copyReport(context) }, modifier = Modifier.fillMaxWidth()) { Text("تحديث ونسخ تقرير التشخيص") }
         }
     }
 }
