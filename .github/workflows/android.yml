@@ -1,12 +1,12 @@
-name: Android APK
+name: Android Release
 on:
   push:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,12 +15,56 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "Missing KEYSTORE_BASE64" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "Missing KEYSTORE_PASSWORD" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD" && exit 1)
+          mkdir -p "$RUNNER_TEMP/signing"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/signing/release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          if keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS_SECRET" >/dev/null 2>&1; then
+            echo "KEY_ALIAS=$KEY_ALIAS_SECRET" >> "$GITHUB_ENV"
+          else
+            ALIASES=$(keytool -list -keystore "$RUNNER_TEMP/signing/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null | awk -F, '/PrivateKeyEntry/ {gsub(/^ +| +$/,"",$1); print $1}')
+            COUNT=$(printf "%s\n" "$ALIASES" | sed '/^$/d' | wc -l)
+            if [ "$COUNT" -ne 1 ]; then echo "KEY_ALIAS does not match and keystore has multiple aliases"; exit 1; fi
+            echo "KEY_ALIAS=$ALIASES" >> "$GITHUB_ENV"
+          fi
+      - name: Build signed release APK
+        run: gradle assembleRelease
+      - name: Verify APK signature and checksum
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$APK"
+          sha256sum "$APK"
+      - name: Read app version
+        id: app
+        run: |
+          VERSION_NAME=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
+          VERSION_CODE=$(grep -o 'versionCode = [0-9]*' app/build.gradle.kts | awk '{print $3}')
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+      - name: Publish latest release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "AboAdam-Router-v${{ steps.app.outputs.name }}.apk"
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest "AboAdam-Router-v${{ steps.app.outputs.name }}.apk" --clobber
+            gh release edit latest --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes "Automatic signed update for AboAdam Router. Version code: ${{ steps.app.outputs.code }}."
+          else
+            gh release create latest "AboAdam-Router-v${{ steps.app.outputs.name }}.apk" --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes "Automatic signed update. Version code: ${{ steps.app.outputs.code }}."
+          fi
+      - uses: actions/upload-artifact@v4
         with:
-          gradle-version: '8.9'
-      - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: AboAdam-Router-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AboAdam-Router-release-v${{ steps.app.outputs.name }}
+          path: AboAdam-Router-v${{ steps.app.outputs.name }}.apk
