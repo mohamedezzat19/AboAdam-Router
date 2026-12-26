@@ -4,7 +4,7 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.MessageDigest
 
-data class RouterOsSnapshot(val identity: Map<String,String>, val resources: Map<String,String>, val leases: List<Map<String,String>>, val arp: List<Map<String,String>>)
+data class RouterOsSnapshot(val identity: Map<String,String>, val resources: Map<String,String>, val leases: List<Map<String,String>>, val arp: List<Map<String,String>>, val interfaces: List<Map<String,String>>)
 
 class RouterOsApi(private val host: String, private val port: Int = 8728, private val timeoutMs: Int = 5000) {
     fun readSnapshot(username: String, password: CharArray): RouterOsSnapshot {
@@ -32,7 +32,8 @@ class RouterOsApi(private val host: String, private val port: Int = 8728, privat
             val resources = query(input, output, "/system/resource/print", "version,board-name,architecture-name,cpu-count,cpu-load,total-memory,free-memory,uptime").firstOrNull().orEmpty()
             val leases = query(input, output, "/ip/dhcp-server/lease/print", "address,mac-address,host-name,status,server")
             val arp = query(input, output, "/ip/arp/print", "address,mac-address,interface,complete")
-            return RouterOsSnapshot(identity, resources, leases, arp)
+            val interfaces = queryWithWord(input, output, "/interface/print", "name,type,running,rx-byte,tx-byte,rx-packet,tx-packet", "=stats=")
+            return RouterOsSnapshot(identity, resources, leases, arp, interfaces)
         } finally {
             password.fill('\u0000')
             runCatching { socket.close() }
@@ -40,8 +41,11 @@ class RouterOsApi(private val host: String, private val port: Int = 8728, privat
     }
 
     private data class Reply(val sentences: List<List<String>>, val trap: String?)
-    private fun query(input: java.io.InputStream, output: java.io.OutputStream, command: String, props: String): List<Map<String,String>> {
-        send(output, listOf(command, "=.proplist=" + props))
+    private fun query(input: java.io.InputStream, output: java.io.OutputStream, command: String, props: String): List<Map<String,String>> = queryWithWord(input, output, command, props, null)
+    private fun queryWithWord(input: java.io.InputStream, output: java.io.OutputStream, command: String, props: String, extraWord: String?): List<Map<String,String>> {
+        val words = mutableListOf(command, "=.proplist=" + props)
+        if (extraWord != null) words += extraWord
+        send(output, words)
         val reply = readReply(input)
         if (reply.trap != null) error(reply.trap)
         return reply.sentences.filter { it.firstOrNull() == "!re" }.map { sentence ->
