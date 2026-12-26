@@ -168,7 +168,6 @@ private fun RouterHome(context: Context) {
                                     Text("AboAdam Router", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                                     Text("تحكم ذكي في شبكتك", color = Muted)
                                 }
-                                IconButton(onClick = { tab = 3 }) { Icon(Icons.Default.Notifications, "التنبيهات", tint = Color.White) }
                             }
                         }
                         item {
@@ -314,65 +313,6 @@ private fun SummaryTile(label: String, value: String, modifier: Modifier = Modif
     }
 }
 
-@Composable
-private fun DashboardAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    val tint = when (label) {
-        "الأجهزة" -> Mint
-        "الراوتر" -> Accent
-        "الحماية" -> Rose
-        else -> Amber
-    }
-    val wash = tint.copy(alpha = 0.13f)
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = Color(0xE51A2B45)), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(46.dp).background(wash, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("فتح القسم", color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-    }
-}
-
-@Composable
-private fun DevicesPopup(devices: List<DiscoveredDevice>, onDismiss: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF13243B)), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("قائمة الأجهزة (" + devices.size + ")", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "إغلاق", tint = Color.White) }
-                }
-                if (devices.size > 4) {
-                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
-                        modifier = Modifier.heightIn(max = 520.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) { items(devices.size) { index -> DeviceCompactCard(devices[index]) } }
-                } else {
-                    Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        devices.forEach { DeviceCompactCard(it) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceCompactCard(device: DiscoveredDevice) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF203653)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
-        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(Icons.Default.Devices, null, tint = Accent)
-            Text(device.hostname ?: "جهاز غير معروف", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(device.ipAddress, color = Muted, style = MaterialTheme.typography.labelSmall)
-            Text(device.macAddress ?: "MAC غير متاح", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
-    }
-}
 @Composable
 private fun DeviceCard(device: DiscoveredDevice) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
