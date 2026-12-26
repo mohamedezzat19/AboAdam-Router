@@ -1,5 +1,11 @@
 # AboAdam Router
 
+## Version 1.0.11 — MikroTik interface counters
+- Reads read-only per-interface byte counters (`rx-byte`, `tx-byte`) with interface name, type and running state.
+- These are cumulative interface totals since router startup or last counter reset; they are not per-device or monthly usage. Device-level accounting needs per-client queue/accounting counters and periodic collection, and is not claimed by this build.
+
+
+
 A multi-vendor Android router discovery and administration platform.
 
 ## Version 1.0.9 — initial MikroTik read-only integration\n- Adds an owner-entered RouterOS API connection form using the discovered gateway as a starting value.\n- Reads system identity/resource information, DHCP leases and ARP entries after successful authentication.\n- This build uses local TCP API port 8728 only; credentials are sent without transport encryption. Use only on a trusted LAN and preferably a dedicated read-only RouterOS account. Credentials are not persisted and the password field is cleared before connecting.\n- No router settings are changed. Traffic limits, blocking, quotas, scheduling and guest Wi-Fi remain unavailable until their controls are separately implemented and verified.\n\n## Version 1.0.8 — opt-in background device monitoring
