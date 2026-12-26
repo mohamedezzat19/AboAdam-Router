@@ -13,6 +13,23 @@ android {
         versionCode = 14
         versionName = "1.0.14"
     }
+    signingConfigs {
+        create("release") {
+            val keyPath = System.getenv("KEYSTORE_PATH")
+            if (!keyPath.isNullOrBlank()) {
+                storeFile = file(keyPath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
     buildFeatures { compose = true }
     sourceSets["main"].res.srcDir(layout.buildDirectory.dir("generated/launcherIcon/res"))
     compileOptions {
