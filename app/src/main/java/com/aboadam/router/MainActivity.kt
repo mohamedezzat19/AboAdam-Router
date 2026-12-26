@@ -51,8 +51,12 @@ import java.net.Socket
 import java.net.URL
 
 private val Navy = Color(0xFF0B1220)
-private val Panel = Color(0xD91A2B48)
-private val Accent = Color(0xFF36B8F5)
+private val Panel = Color(0xE0182942)
+private val Accent = Color(0xFF43C7F5)
+private val Mint = Color(0xFF35D6B0)
+private val Violet = Color(0xFF9B8CFF)
+private val Amber = Color(0xFFFFBD59)
+private val Rose = Color(0xFFFF7597)
 private val Muted = Color(0xFF9BAEC4)
 
 data class RouterScan(
@@ -123,7 +127,7 @@ private fun RouterHome(context: Context) {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xFF101D33)) {
+                NavigationBar(containerColor = Color(0xF20A1426), tonalElevation = 10.dp) {
                     val labels = listOf("الرئيسية", "الأجهزة", "الراوتر", "الإعدادات")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Devices, Icons.Default.Router, Icons.Default.Settings)
                     labels.indices.forEach { i ->
@@ -131,7 +135,14 @@ private fun RouterHome(context: Context) {
                             selected = tab == i,
                             onClick = { tab = i },
                             icon = { Icon(icons[i], contentDescription = labels[i]) },
-                            label = { Text(labels[i], maxLines = 1) }
+                            label = { Text(labels[i], maxLines = 1, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Normal) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color.White,
+                                selectedTextColor = Color.White,
+                                indicatorColor = Color(0xFF24527A),
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
                         )
                     }
                 }
@@ -148,7 +159,9 @@ private fun RouterHome(context: Context) {
                     ) {
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Router, null, tint = Accent, modifier = Modifier.size(38.dp))
+                                Box(Modifier.size(48.dp).background(Brush.linearGradient(listOf(Accent, Violet)), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Router, null, tint = Color.White, modifier = Modifier.size(29.dp))
+                                }
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text("AboAdam Router", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -158,7 +171,7 @@ private fun RouterHome(context: Context) {
                             }
                         }
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183553)), shape = RoundedCornerShape(24.dp)) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173B5D)), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     Text("حالة الشبكة", color = Color(0xFFB6D9F5))
                                     Text(if (scan == null) "بانتظار الفحص" else "تم اكتشاف الراوتر", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -260,7 +273,7 @@ private fun RouterHome(context: Context) {
 
 @Composable
 private fun SummaryTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(12.dp)) {
+    Column(modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.045f))), RoundedCornerShape(16.dp)).padding(12.dp)) {
         Text(label, color = Color(0xFFB6C8DC), style = MaterialTheme.typography.labelSmall)
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
     }
@@ -268,11 +281,22 @@ private fun SummaryTile(label: String, value: String, modifier: Modifier = Modif
 
 @Composable
 private fun DashboardAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
-        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = Accent, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.height(7.dp))
-            Text(label, color = Color.White, fontWeight = FontWeight.Medium)
+    val tint = when (label) {
+        "الأجهزة" -> Mint
+        "الراوتر" -> Accent
+        "الحماية" -> Rose
+        else -> Amber
+    }
+    val wash = tint.copy(alpha = 0.13f)
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = Color(0xE51A2B45)), shape = RoundedCornerShape(20.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+        Row(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(46.dp).background(wash, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = tint, modifier = Modifier.size(25.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text("فتح القسم", color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }
@@ -305,7 +329,7 @@ private fun DevicesPopup(devices: List<DiscoveredDevice>, onDismiss: () -> Unit)
 
 @Composable
 private fun DeviceCompactCard(device: DiscoveredDevice) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF203653)), shape = RoundedCornerShape(14.dp)) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF203653)), shape = RoundedCornerShape(16.dp), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Icon(Icons.Default.Devices, null, tint = Accent)
             Text(device.hostname ?: "جهاز غير معروف", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
