@@ -1,71 +1,46 @@
-# AboAdam Router — Version 1.0.19
+# AboAdam Router — Version 1.0.20
 
-## Version 1.0.19 — router connection transparency
-- Shows the router administration page protocol and warns when the detected page uses unencrypted HTTP.
-- Lists the common management ports that responded during discovery.
-- Clarifies that vendor detection is a fingerprint-based estimate and does not claim an exact model from a web-page title.
-- These are diagnostic observations only; they do not imply that login, blocking, speed limits, guest Wi-Fi, or other controls are supported on the detected router.
+AboAdam Router is focused on **consumer/home broadband routers** used in Egypt first, then the UAE. MikroTik and RouterOS are out of scope and are not included in the app.
 
+## Version 1.0.20 — consumer-router focus
+- Removes the MikroTik screen, RouterOS API code, and related source files.
+- Keeps generic gateway discovery, local device discovery, router-page detection, diagnostics, and in-app update support.
+- Does not claim that a router is fully manageable merely because its brand or login page was detected.
 
-## Version 1.0.16 — interface polish
-- Refreshes the Arabic RTL dashboard with a more consistent premium dark theme.
-- Adds distinct accent colors and icon tiles for Devices, Router, Protection and Reports.
-- Refines the fixed bottom navigation selected states and visual hierarchy.
-- Keeps the compact device popup behavior: a vertical list for small results and a two-column grid for larger lists.
-- No router-control capability is claimed by this UI update; controls remain dependent on verified router integrations.
+## Priority markets
 
-# AboAdam Router
+### Egypt — first priority
+Build the model and firmware catalogue around the four home fixed-internet providers:
+1. WE / Telecom Egypt
+2. Orange Egypt
+3. Vodafone Egypt
+4. e& Egypt (formerly Etisalat Misr)
 
-## Version 1.0.11 — MikroTik interface counters
-- Reads read-only per-interface byte counters (`rx-byte`, `tx-byte`) with interface name, type and running state.
-- These are cumulative interface totals since router startup or last counter reset; they are not per-device or monthly usage. Device-level accounting needs per-client queue/accounting counters and periodic collection, and is not claimed by this build.
+For each provider, collect the router make, exact model/hardware revision, firmware version, connection type (VDSL/FTTH/4G/5G), admin login style, and the controls actually exposed by that firmware. Include old installed-base devices as well as currently supplied devices.
 
+### UAE — second priority
+- ISP-supplied home gateways from e& UAE and du.
+- Retail/home routers commonly used with those connections, especially D-Link and TP-Link.
+- Include DSL, fibre/ONT-connected routers, mesh, and fixed-wireless 4G/5G CPE where relevant.
 
+## Integration policy
+- Discovery is vendor-neutral and uses the active default gateway; no fixed router IP is assumed.
+- A brand/model guess from a web page is only a hint. Exact model support requires a reliable fingerprint or owner-confirmed model/revision.
+- Build integrations by model + hardware revision + firmware family, not by brand name alone.
+- Router controls are capability-based. Blocking, schedules, speed limits, quotas, guest Wi-Fi, Wi-Fi changes, reboot, and client tables appear only when that exact integration exposes and verifies them.
+- Do not guess credentials, bypass login, or store router passwords without an explicit secure design.
+- If a model is not integrated, show the detected admin page and provide safe diagnostics rather than pretending to control it.
 
-A multi-vendor Android router discovery and administration platform.
+## Current functionality and limitations
+- Active gateway and local IPv4 details.
+- Basic router web-page and common management-port probing.
+- Local network device discovery using reachable hosts and valid MAC observations where Android exposes them.
+- Optional periodic device monitoring and new-device notifications (subject to Android background and notification permissions).
+- Diagnostic report generation and in-app update validation.
 
-## Version 1.0.9 — initial MikroTik read-only integration\n- Adds an owner-entered RouterOS API connection form using the discovered gateway as a starting value.\n- Reads system identity/resource information, DHCP leases and ARP entries after successful authentication.\n- This build uses local TCP API port 8728 only; credentials are sent without transport encryption. Use only on a trusted LAN and preferably a dedicated read-only RouterOS account. Credentials are not persisted and the password field is cleared before connecting.\n- No router settings are changed. Traffic limits, blocking, quotas, scheduling and guest Wi-Fi remain unavailable until their controls are separately implemented and verified.\n\n## Version 1.0.8 — opt-in background device monitoring
-- Adds bounded local IPv4 subnet discovery using reachability probes and the Android ARP neighbour cache where accessible.
-- Displays discovered IP and MAC addresses and flags devices first observed after the initial baseline.
-- Sends Android notifications for newly observed devices when notification permission is granted.
-- Adds an opt-in WorkManager monitor that checks the active Wi-Fi network approximately every 15 minutes. Android may delay periodic work due to battery and system policies.
-- The first scan creates a baseline; it does not classify every already-connected device as new.
-- Scans no more than 512 hosts per pass on unusually large subnets.
-
-## Earlier foundation
-- Version 1.0.6 added vendor-neutral router/client/traffic/quota/schedule/guest-Wi-Fi models and a capability-based RouterAdapter contract.
-- Removed the hard-coded D-Link management address; router discovery uses the active IPv4 default gateway.
-
-## Planned integration phases
-1. Improve device inventory using authenticated router client tables.
-2. MikroTik RouterOS adapter for clients, traffic counters, access rules, queues, quotas and schedules where supported.
-3. OpenWrt adapter using authenticated management interfaces.
-4. Model-specific adapters for other vendors, with a visible capability matrix.
-5. Guest Wi-Fi management with separate SSID/password, expiry, QR sharing and guest isolation only on routers that expose those controls.
-
-## Important limitations
-- Local subnet probing can miss devices that block ICMP/TCP probes; Android may restrict ARP neighbour-cache access. Authenticated router client lists are more reliable.
-- Background monitoring is opt-in and periodic, not instantaneous; Android can defer it. A router API adapter will provide more reliable new-client events.
-- Per-device monthly usage requires reliable router counters or continuous collection; it cannot be guaranteed on every router.
-- Guest Wi-Fi requires router support for a guest SSID or equivalent isolated network.
-- MAC randomization can make a phone appear as a different device on different networks.
-- Remote management requires an explicitly configured secure route such as a vendor cloud API or VPN.
-
-The app does not guess passwords, bypass authentication, or claim unsupported controls are available. Router credentials must be supplied by the owner and stored only with Android Keystore-backed protection when persistent storage is implemented.
+Authenticated router client tables are more reliable than phone-side subnet probing. Android may restrict neighbour/ARP information, and some devices block probes. Per-device usage, blocking, speed controls, guest networks, and remote management are not universal features.
 
 ## Build
-GitHub Actions builds a debug APK on pushes to `main`.
+GitHub Actions builds the Android app on pushes to `main`.
 
 Package: `com.aboadam.router`
-
-
-## Version 1.0.17 — device monitoring reliability
-- Prevent empty or interrupted scans from establishing the first-seen device baseline.
-- Only valid, non-zero MAC addresses are stored as device identities for new-device alerts.
-- The first valid scan seeds the baseline without sending misleading new-device notifications.
-
-
-## Version 1.0.18 — reliable in-app updates
-- Download update APKs into private internal app storage, not the public Downloads folder.
-- Reject HTML/error responses, incomplete files, invalid APK archives, wrong package IDs, and mismatched version codes before installation.
-- Open Android's per-app unknown-source permission screen when needed, then launch the system package installer with a FileProvider URI.
