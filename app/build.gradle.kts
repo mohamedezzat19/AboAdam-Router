@@ -10,8 +10,8 @@ android {
         applicationId = "com.aboadam.router"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.0.17"
+        versionCode = 18
+        versionName = "1.0.18"
     }
     signingConfigs {
         create("release") {
