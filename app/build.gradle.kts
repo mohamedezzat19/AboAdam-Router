@@ -10,8 +10,8 @@ android {
         applicationId = "com.aboadam.router"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.0.13"
+        versionCode = 14
+        versionName = "1.0.14"
     }
     buildFeatures { compose = true }
     sourceSets["main"].res.srcDir(layout.buildDirectory.dir("generated/launcherIcon/res"))
