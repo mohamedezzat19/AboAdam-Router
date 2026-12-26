@@ -9,7 +9,6 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -24,9 +23,10 @@ data class DiscoveredDevice(
 private val DEVICE_PROBE_PORTS = listOf(80, 443, 22, 554, 8080, 5555)
 
 /**
- * Bounded local-subnet discovery. It never leaves the active IPv4 subnet.
- * A device is reported when it answers ICMP/TCP or appears in the ARP neighbour cache.
- * Some Android builds restrict neighbour-cache access and many devices block probes.
+ * Conservative LAN discovery:
+ * - Scans at most the phone's /24 segment (never an arbitrary first 512 IPs).
+ * - A device must answer a real TCP connection or have a complete ARP entry with a valid MAC.
+ * - Incomplete/zero-MAC ARP rows and unresponsive sequential IPs are never displayed.
  */
 suspend fun discoverLocalDevices(
     context: Context,
@@ -36,56 +36,57 @@ suspend fun discoverLocalDevices(
 ): List<DiscoveredDevice> = withContext(Dispatchers.IO) {
     val local = ipv4ToLong(localIp) ?: return@withContext emptyList()
     val mask = ipv4ToLong(netmask) ?: return@withContext emptyList()
-    val network = local and mask
-    val broadcast = network or (mask.inv() and 0xffffffffL)
-    val hostCount = broadcast - network - 1
-    if (hostCount <= 0) return@withContext emptyList()
+    val prefix = java.lang.Long.bitCount(mask)
+    if (prefix !in 1..32) return@withContext emptyList()
 
-    // Avoid scanning unusually large LANs from a phone in one pass.
-    val targets = if (hostCount <= 512) {
-        (network + 1 until broadcast).map(::longToIpv4).filter { it != localIp && it != gateway }
-    } else {
-        val start = network + 1
-        val end = minOf(broadcast, start + 512)
-        (start until end).map(::longToIpv4).filter { it != localIp && it != gateway }
-    }
+    val actualNetwork = local and mask
+    val actualBroadcast = actualNetwork or (mask.inv() and 0xffffffffL)
+    // On unusually large LANs, inspect only the /24 containing this phone.
+    val scanMask = if (prefix < 24) 0xffffff00L else mask
+    val network = local and scanMask
+    val broadcast = network or (scanMask.inv() and 0xffffffffL)
+    val first = maxOf(network + 1, actualNetwork + 1)
+    val last = minOf(broadcast - 1, actualBroadcast - 1)
+    if (last < first || last - first > 254) return@withContext emptyList()
 
-    val arpBefore = readArpTable()
-    val semaphore = Semaphore(32)
+    val targets = (first..last).map(::longToIpv4)
+        .filter { it != localIp && it != gateway && !it.endsWith(".0") && !it.endsWith(".255") }
+
+    val arp = readCompleteArpTable().filterKeys { it in targets }
+    val semaphore = Semaphore(24)
     val active = coroutineScope {
         targets.map { ip ->
             async {
                 semaphore.withPermit {
-                    if (responds(ip)) ip else null
+                    if (hasOpenTcpPort(ip)) ip else null
                 }
             }
         }.awaitAll().filterNotNull()
     }
-    val arpAfter = readArpTable()
-    val allIps = (active + arpBefore.keys + arpAfter.keys).toSet()
-    allIps.map { ip ->
-        val mac = arpAfter[ip] ?: arpBefore[ip]
-        DiscoveredDevice(ip, mac, null, true)
-    }.sortedWith(compareBy<DiscoveredDevice> { it.ipAddress != gateway }.thenBy { ipv4ToLong(it.ipAddress) ?: 0L })
+    val confirmedIps = (active + arp.keys).toSet()
+    confirmedIps.map { ip ->
+        DiscoveredDevice(ip, arp[ip], null, true)
+    }.sortedBy { ipv4ToLong(it.ipAddress) ?: 0L }
 }
 
-private fun responds(ip: String): Boolean {
-    val reachable = runCatching { InetAddress.getByName(ip).isReachable(220) }.getOrDefault(false)
-    if (reachable) return true
-    return DEVICE_PROBE_PORTS.any { port ->
+private fun hasOpenTcpPort(ip: String): Boolean =
+    DEVICE_PROBE_PORTS.any { port ->
         runCatching {
-            Socket().use { it.connect(InetSocketAddress(ip, port), 180) }
-            true
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(ip, port), 280)
+                socket.isConnected && !socket.isClosed
+            }
         }.getOrDefault(false)
     }
-}
 
-private fun readArpTable(): Map<String, String> = runCatching {
+private fun readCompleteArpTable(): Map<String, String> = runCatching {
     File("/proc/net/arp").readLines().drop(1).mapNotNull { line ->
         val parts = line.trim().split(Regex("\\s+"))
-        if (parts.size >= 4 && parts[2] != "0x0" && parts[3].matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) && parts[3] != "00:00:00:00:00:00") {
-            parts[0] to parts[3].uppercase()
-        } else null
+        if (parts.size >= 4 &&
+            parts[2] == "0x2" &&
+            parts[3].matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) &&
+            parts[3] != "00:00:00:00:00:00"
+        ) parts[0] to parts[3].uppercase() else null
     }.toMap()
 }.getOrDefault(emptyMap())
 
@@ -107,6 +108,7 @@ class KnownDeviceRegistry(context: Context) {
         val known = prefs.getStringSet("known_keys", emptySet()).orEmpty().toMutableSet()
         val hadBaseline = prefs.getBoolean("baseline_created", false)
         val classified = devices.map { device ->
+            // Prefer hardware identity. Do not permanently classify a MAC-less IP as a new physical device.
             val key = device.macAddress?.lowercase() ?: "ip:" + device.ipAddress
             val isNew = hadBaseline && key !in known
             known.add(key)
