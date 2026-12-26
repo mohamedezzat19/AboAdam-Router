@@ -1,6 +1,13 @@
-# AboAdam Router — Version 1.0.20
+# AboAdam Router — Version 1.0.21
 
 AboAdam Router is focused on **consumer/home broadband routers** used in Egypt first, then the UAE. MikroTik and RouterOS are out of scope and are not included in the app.
+
+## Version 1.0.21 — cleaner navigation and owner inventory
+- Replaces duplicate dashboard shortcuts with a simpler home summary and one destination per bottom-navigation section.
+- Adds an inline device list with search by hostname, IP, and MAC, plus expand/collapse of results.
+- Adds an owner-confirmed router inventory inside the router screen, distinguishing the TP-Link TL-WA850RE range extender from gateway routers.
+- Records ZTE ZXHN H168N and D-Link DIR-853 H/W A4 / F/W 2.00(ET) without storing private label secrets.
+- Combines report refresh and copy into one action and clarifies that security checks do not imply router-side blocking support.
 
 ## Version 1.0.20 — consumer-router focus
 - Removes the MikroTik screen, RouterOS API code, and related source files.
