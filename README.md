@@ -1,6 +1,11 @@
-# AboAdam Router — Version 1.0.21
+# AboAdam Router — Version 1.0.22
 
 AboAdam Router is focused on **consumer/home broadband routers** used in Egypt first, then the UAE. MikroTik and RouterOS are out of scope and are not included in the app.
+
+## Version 1.0.22 — network health diagnostics
+- Adds an on-demand network health check for gateway TCP response, DNS resolution, and HTTPS internet connectivity.
+- Shows each check independently with measured duration; failed checks remain distinct instead of reporting a misleading single “connected” status.
+- Runs checks off the UI thread and does not collect router credentials or send device inventory.
 
 ## Version 1.0.21 — cleaner navigation and owner inventory
 - Replaces duplicate dashboard shortcuts with a simpler home summary and one destination per bottom-navigation section.
