@@ -109,15 +109,27 @@ class KnownDeviceRegistry(context: Context) {
     private val prefs = context.getSharedPreferences("known_network_devices", Context.MODE_PRIVATE)
 
     fun classifyAndRemember(devices: List<DiscoveredDevice>): List<DiscoveredDevice> {
+        // An empty or failed scan is not a trustworthy first baseline. In particular,
+        // do not let a temporary Wi-Fi interruption make every device look new later.
+        if (devices.isEmpty()) return emptyList()
+
+        val validDevices = devices.filter { device ->
+            device.macAddress?.matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) == true &&
+                device.macAddress != "00:00:00:00:00:00"
+        }.distinctBy { it.macAddress!!.lowercase() }
+
+        if (validDevices.isEmpty()) return emptyList()
+
         val known = prefs.getStringSet("known_keys", emptySet()).orEmpty().toMutableSet()
         val hadBaseline = prefs.getBoolean("baseline_created", false)
-        val classified = devices.map { device ->
-            // Prefer hardware identity. Do not permanently classify a MAC-less IP as a new physical device.
-            val key = device.macAddress?.lowercase() ?: "ip:" + device.ipAddress
+        val classified = validDevices.map { device ->
+            val key = device.macAddress!!.lowercase()
             val isNew = hadBaseline && key !in known
             known.add(key)
             device.copy(isNew = isNew)
         }
+        // Commit the baseline only after at least one real MAC-identified device
+        // has been observed. The first valid scan seeds the list without alerts.
         prefs.edit().putStringSet("known_keys", known).putBoolean("baseline_created", true).apply()
         return classified
     }
