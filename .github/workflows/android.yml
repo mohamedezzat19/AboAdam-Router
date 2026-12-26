@@ -29,8 +29,15 @@ jobs:
           test -n "$KEYSTORE_PASSWORD" || (echo "Missing KEYSTORE_PASSWORD" && exit 1)
           test -n "$KEY_PASSWORD" || (echo "Missing KEY_PASSWORD" && exit 1)
           mkdir -p "$RUNNER_TEMP/signing"
-          if ! printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"; then
-            echo "KEYSTORE_BASE64 is not valid Base64."
+          # Normalize copy/paste whitespace (spaces, tabs, CR/LF) before decoding.
+          CLEAN_KEYSTORE_BASE64="$(printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]')"
+          echo "Signing secret received: ${#CLEAN_KEYSTORE_BASE64} Base64 characters."
+          if [ -z "$CLEAN_KEYSTORE_BASE64" ]; then
+            echo "KEYSTORE_BASE64 is empty after whitespace normalization."
+            exit 1
+          fi
+          if ! printf '%s' "$CLEAN_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"; then
+            echo "KEYSTORE_BASE64 is not valid Base64 after whitespace normalization."
             exit 1
           fi
           test -s "$RUNNER_TEMP/signing/release.jks" || (echo "Decoded keystore file is empty." && exit 1)
