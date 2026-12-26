@@ -63,9 +63,13 @@ suspend fun discoverLocalDevices(
             }
         }.awaitAll().filterNotNull()
     }
-    val confirmedIps = (active + arp.keys).toSet()
-    confirmedIps.map { ip ->
-        DiscoveredDevice(ip, arp[ip], null, true)
+    // A successful TCP connection alone is not proof of a distinct device:
+    // routers, proxies, security appliances, and network services can answer
+    // across large address ranges. Probe first to refresh neighbor discovery,
+    // then count only addresses with a complete, non-zero hardware MAC.
+    val verifiedArp = readCompleteArpTable().filterKeys { it in targets }
+    verifiedArp.map { (ip, mac) ->
+        DiscoveredDevice(ip, mac, null, true)
     }.sortedBy { ipv4ToLong(it.ipAddress) ?: 0L }
 }
 
