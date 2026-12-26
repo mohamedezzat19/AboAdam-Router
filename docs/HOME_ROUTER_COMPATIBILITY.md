@@ -215,3 +215,49 @@ Sources:
 ## Current completeness status
 
 This catalogue is broader, but still not a complete census of all router models ever distributed in Egypt or the UAE. Provider pages frequently omit exact model identifiers for standard routers, fibre ONTs, mesh nodes and 5G CPE. Those entries intentionally remain unidentified instead of being filled with guesses. The next useful additions require exact device labels, official archived offers, or verified customer-unit photographs plus model/firmware information.
+
+
+## User-confirmed physical devices — 26 Dec 2026
+
+These entries come from labels supplied by the owner. They confirm the exact hardware observed on those units, but do **not** mean that router login, status reading, or configuration controls have been implemented or tested in AboAdam Router. Serial numbers, MAC addresses, Wi-Fi passwords, and administrator passwords are intentionally excluded from this public catalogue.
+
+### TP-Link TL-WA850RE
+
+| Field | Label information / classification |
+|---|---|
+| Model | TP-Link TL-WA850RE |
+| Device type | 300 Mbps Wi-Fi Range Extender (repeater), **not a primary router** |
+| Default access hostname | `tplinkrepeater.net` |
+| Factory SSID shown on label | `TP-Link Extender` |
+| Power | 100–240 V AC, 50/60 Hz, 0.1 A |
+| Label suffix | UK/7.0 |
+| Compatibility status | Identified from owner-provided label; extender-specific discovery/management still untested. |
+
+### ZTE ZXHN H168N
+
+| Field | Label information / classification |
+|---|---|
+| Model | ZTE ZXHN H168N |
+| Device type | VDSL CPE / DSL gateway |
+| Label date | July 2021 |
+| Power | 12 V DC, 1 A |
+| Compatibility status | Exact model confirmed from owner-provided label; hardware revision, firmware build, admin URL and authenticated management methods remain to be collected. |
+
+### D-Link DIR-853 — owner’s physical unit
+
+| Field | Label information / classification |
+|---|---|
+| Printed model | D-Link DIR-853 |
+| Hardware revision | A4 |
+| Firmware build | 2.00(ET) |
+| Regional firmware marker | ET, as printed on the label |
+| Default router IP | `192.168.0.1` |
+| Default username | Label says Admin; do not assume this remains unchanged |
+| Device type | Dual-band home Wi-Fi router |
+| Compatibility status | Physical unit identified as DIR-853 / H/W A4 / F/W 2.00(ET). Firmware-specific login and control support are not yet tested. |
+
+**Revision naming correction:** the earlier catalogue's generic target entry “DIR-853 V4” was based on the owner's earlier wording. The physical label now supplied identifies this actual unit as **DIR-853, H/W Ver. A4, F/W Ver. 2.00(ET)**. Keep both statements in the device history without treating “V4” as equivalent to hardware revision A4. The A4 / 2.00(ET) combination must have its own compatibility record; do not reuse another DIR-853 revision's firmware/API assumptions.
+
+### Security and data-handling note
+
+Credentials and unique device identifiers were present in the submitted label text. They are deliberately not copied into this repository, app source, issue reports, or public documentation. Since working Wi-Fi and administrator credentials were pasted into a chat, change both the router administrator password and Wi-Fi password from the router's trusted local admin interface. Never store default or user passwords in the compatibility catalogue.
