@@ -236,7 +236,20 @@ private fun RouterHome(context: Context) {
                         item { InfoCard("الشركة", scan?.vendor ?: "غير معروفة") }
                         item { InfoCard("الموديل", scan?.modelHint ?: "غير محدد") }
                         item { InfoCard("صفحة الإدارة", scan?.adminUrl?.ifBlank { "غير متاحة" } ?: "—") }
+                        item {
+                            val adminUrl = scan?.adminUrl.orEmpty()
+                            val security = when {
+                                adminUrl.startsWith("https://", ignoreCase = true) -> "HTTPS مشفر"
+                                adminUrl.startsWith("http://", ignoreCase = true) -> "HTTP غير مشفر — تجنب إدخال كلمة المرور عبر شبكة غير موثوقة"
+                                else -> "لم يتم تحديد بروتوكول صفحة الإدارة"
+                            }
+                            InfoCard("أمان صفحة الإدارة", security)
+                        }
+                        item { InfoCard("منافذ الراوتر المستجيبة", scan?.openPorts?.takeIf { it.isNotEmpty() }?.joinToString(" • ") ?: "لم يتم رصد منافذ الإدارة المعتادة") }
                         item { InfoCard("استجابة الصفحة", scan?.httpStatus?.let { "HTTP " + it } ?: "—") }
+                        item {
+                            Text("ملاحظة: اسم الشركة تقديري حسب بصمة صفحة الإدارة، والموديل الدقيق لا يُعلن إلا بعد قراءته من واجهة موثوقة.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                        }
                         item {
                             scan?.adminUrl?.takeIf { it.isNotBlank() }?.let { url ->
                                 OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) { Text("فتح صفحة إدارة الراوتر") }
