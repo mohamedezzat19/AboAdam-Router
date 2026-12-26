@@ -295,6 +295,7 @@ private fun RouterHome(context: Context) {
                                 }
                             }
                         }
+                        item { NetworkHealthCard() }
                         item { RouterReportsCard(context) }
                         item { UpdateManagerCard() }
                         item { FeatureCard(Icons.Default.Security, "حالة الحماية", "فحص أمان الاتصال وصفحة الإدارة فقط حاليًا؛ لا ندّعي وجود حظر للأجهزة دون دعم مؤكد من الراوتر.") }
