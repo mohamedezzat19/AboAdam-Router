@@ -1,4 +1,4 @@
-# AboAdam Router
+# AboAdam Router — Version 1.0.17
 
 ## Version 1.0.16 — interface polish
 - Refreshes the Arabic RTL dashboard with a more consistent premium dark theme.
@@ -50,3 +50,9 @@ The app does not guess passwords, bypass authentication, or claim unsupported co
 GitHub Actions builds a debug APK on pushes to `main`.
 
 Package: `com.aboadam.router`
+
+
+## Version 1.0.17 — device monitoring reliability
+- Prevent empty or interrupted scans from establishing the first-seen device baseline.
+- Only valid, non-zero MAC addresses are stored as device identities for new-device alerts.
+- The first valid scan seeds the baseline without sending misleading new-device notifications.
