@@ -118,15 +118,8 @@ internal fun NetworkHealthCard() {
 }
 
 private fun runNetworkHealthCheck(): HealthReport {
-    val gateway = runCatching {
-        val cmClass = Class.forName("android.app.Application")
-        // The active gateway is supplied through Android's active Wi-Fi/DHCP state below.
-        val process = Runtime.getRuntime()
-        process.hashCode()
-        val context = NetworkHealthContextHolder.context
-        context
-    }.getOrNull()
-    val address = gateway?.let { context ->
+    val context = NetworkHealthContextHolder.context
+    val address = context?.let { context ->
         val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val props = cm.activeNetwork?.let { cm.getLinkProperties(it) }
         props?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is java.net.Inet4Address }?.gateway?.hostAddress
@@ -135,9 +128,6 @@ private fun runNetworkHealthCheck(): HealthReport {
         return HealthReport("غير متاحة", listOf(HealthCheck("البوابة", "تعذر تحديد البوابة الحالية؛ تحقق من اتصال Wi-Fi.", false)))
     }
 
-    val gatewayTime = measureTimeMillis {
-        // TCP reachability is used instead of ICMP, which many routers intentionally block.
-    }
     val gatewayPorts = listOf(80, 443, 8080, 8443, 53)
     var gatewayOpen = false
     val gatewayElapsed = measureTimeMillis {
