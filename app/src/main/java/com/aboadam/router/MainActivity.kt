@@ -75,154 +75,237 @@ class MainActivity : ComponentActivity() {
 private fun RouterHome(context: Context) {
     var scan by remember { mutableStateOf<RouterScan?>(null) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("اضغط فحص الشبكة لاكتشاف الراوتر والأجهزة الموجودة على الشبكة.") }
+    var message by remember { mutableStateOf("اتصل بشبكة Wi-Fi ثم ابدأ الفحص.") }
     var devices by remember { mutableStateOf<List<DiscoveredDevice>>(emptyList()) }
-    var showAllDevices by remember { mutableStateOf(false) }
+    var showDevices by remember { mutableStateOf(false) }
     var showMikrotik by remember { mutableStateOf(false) }
+    var tab by remember { mutableIntStateOf(0) }
     var monitoring by remember { mutableStateOf(context.getSharedPreferences("device_monitor_settings", Context.MODE_PRIVATE).getBoolean("enabled", false)) }
     val scope = rememberCoroutineScope()
-
     fun startScan() {
         if (busy) return
         busy = true
-        message = "جارٍ اكتشاف البوابة وفحص صفحة الإدارة..."
+        message = "جارٍ فحص الشبكة..."
         scope.launch {
             val result = runCatching { withContext(Dispatchers.IO) { discoverRouter(context) } }
             scan = result.getOrNull()
-            if (result.isFailure) RouterDiagnostics.record(context, "فشل اكتشاف الراوتر", result.exceptionOrNull())
             if (scan != null) {
-                val scanResult = scan!!
-                val foundResult = runCatching {
-                    withContext(Dispatchers.IO) {
-                        discoverLocalDevices(context.applicationContext, scanResult.localIp, scanResult.gateway, scanResult.mask)
-                    }
-                }
-                if (foundResult.isSuccess) {
-                    val classified = KnownDeviceRegistry(context.applicationContext).classifyAndRemember(foundResult.getOrDefault(emptyList()))
-                    devices = classified
-                    showAllDevices = false
-                    val newlySeen = classified.filter { it.isNew }
-                    if (newlySeen.isNotEmpty()) postNewDeviceNotification(context, newlySeen)
-                    message = "اكتمل الفحص: تم تأكيد ${classified.size} جهاز فقط. لم نعد نعرض عناوين IP غير المستجيبة كأجهزة."
-                    RouterDiagnostics.record(context, "اكتمل فحص الشبكة: ${classified.size} جهاز مؤكد")
+                val current = scan!!
+                val found = runCatching { withContext(Dispatchers.IO) { discoverLocalDevices(context.applicationContext, current.localIp, current.gateway, current.mask) } }
+                if (found.isSuccess) {
+                    val items = KnownDeviceRegistry(context.applicationContext).classifyAndRemember(found.getOrDefault(emptyList()))
+                    devices = items
+                    val fresh = items.filter { it.isNew }
+                    if (fresh.isNotEmpty()) postNewDeviceNotification(context, fresh)
+                    message = "اكتمل الفحص. راجع تفاصيل النتائج قبل اعتبارها أجهزة فعلية."
+                    RouterDiagnostics.record(context, "اكتمل فحص الشبكة: " + items.size + " عنوانًا مستجيبًا؛ ليس بالضرورة عدد الأجهزة الفعلية")
                 } else {
                     devices = emptyList()
-                    message = "تم اكتشاف البوابة، لكن فحص الأجهزة فشل: ${foundResult.exceptionOrNull()?.message ?: "خطأ غير معروف"}"
-                    RouterDiagnostics.record(context, "فشل فحص الأجهزة", foundResult.exceptionOrNull())
+                    message = "تعذر إكمال فحص الأجهزة."
+                    RouterDiagnostics.record(context, "فشل فحص الأجهزة", found.exceptionOrNull())
                 }
             } else {
                 devices = emptyList()
-                message = "لم يتم العثور على بوابة للشبكة الحالية. تأكد من الاتصال بالراوتر عبر Wi-Fi."
+                message = "لم يتم العثور على بوابة الشبكة الحالية."
+                RouterDiagnostics.record(context, "فشل اكتشاف الراوتر", result.exceptionOrNull())
             }
             busy = false
         }
     }
-
     CompositionLocalProvider(LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-        Box(Modifier.fillMaxSize()) {
-            SkyBackdrop()
-            Scaffold(containerColor = Color.Transparent) { padding ->
-            LazyColumn(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                item {
-                    Spacer(Modifier.height(18.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Router, null, tint = Accent, modifier = Modifier.size(34.dp))
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("AboAdam Router", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("اكتشاف الراوتر والتعرف على واجهة الإدارة", color = Muted, style = MaterialTheme.typography.bodySmall)
-                        }
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                NavigationBar(containerColor = Color(0xFF101D33)) {
+                    val labels = listOf("الرئيسية", "الأجهزة", "الراوتر", "الإعدادات")
+                    val icons = listOf(Icons.Default.Home, Icons.Default.Devices, Icons.Default.Router, Icons.Default.Settings)
+                    labels.indices.forEach { i ->
+                        NavigationBarItem(
+                            selected = tab == i,
+                            onClick = { tab = i },
+                            icon = { Icon(icons[i], contentDescription = labels[i]) },
+                            label = { Text(labels[i], maxLines = 1) }
+                        )
                     }
-                    Spacer(Modifier.height(18.dp))
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                }
+            }
+        ) { inset ->
+            Box(Modifier.fillMaxSize().padding(inset)) {
+                SkyBackdrop()
+                if (showDevices) DevicesPopup(devices) { showDevices = false }
+                when (tab) {
+                    0 -> LazyColumn(
+                        Modifier.fillMaxSize().padding(horizontal = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(top = 20.dp, bottom = 22.dp)
+                    ) {
+                        item {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.NetworkCheck, null, tint = Accent)
-                                Spacer(Modifier.width(8.dp))
-                                Text("فحص الشبكة", color = Color.White, fontWeight = FontWeight.SemiBold)
-                            }
-                            Text(message, color = Muted)
-                            Button(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-                                if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                else Text("اكتشاف الراوتر والأجهزة")
-                            }
-                        }
-                    }
-                }
-                item {
-                    Text("نتيجة التعرف", color = Color.White, fontWeight = FontWeight.Bold)
-                    InfoCard("عنوان البوابة", scan?.gateway ?: "لم يتم الفحص")
-                    InfoCard("عنوان الهاتف", scan?.localIp ?: "—")
-                    InfoCard("قناع الشبكة", scan?.mask ?: "—")
-                    InfoCard("الشركة المحتملة", scan?.vendor ?: "غير معروفة")
-                    InfoCard("الموديل", scan?.modelHint ?: "لم يتم تحديده")
-                    InfoCard("صفحة الإدارة", scan?.adminUrl ?: "لم يتم العثور عليها")
-                    InfoCard("عنوان الصفحة", scan?.webTitle?.ifBlank { "بدون عنوان ظاهر" } ?: "—")
-                    InfoCard("استجابة صفحة الإدارة", scan?.httpStatus?.let { "HTTP $it" } ?: "لم تستجب صفحة الويب")
-                    InfoCard("المنافذ المستجيبة للبوابة", scan?.openPorts?.joinToString() ?: "—")
-                    scan?.adminUrl?.let { url ->
-                        OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) {
-                            Text("فتح صفحة إدارة الراوتر")
-                        }
-                    }
-                }
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Router, null, tint = Accent, modifier = Modifier.size(38.dp))
+                                Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("إدارة MikroTik المتقدمة", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    Text("اختياري — لا تحتاج بيانات الدخول لاكتشاف الشبكة والأجهزة الأساسية.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    Text("AboAdam Router", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                                    Text("تحكم ذكي في شبكتك", color = Muted)
                                 }
-                                TextButton(onClick = { showMikrotik = !showMikrotik }) { Text(if (showMikrotik) "إخفاء" else "فتح") }
+                                IconButton(onClick = { tab = 3 }) { Icon(Icons.Default.Notifications, "التنبيهات", tint = Color.White) }
                             }
+                        }
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF183553)), shape = RoundedCornerShape(24.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Text("حالة الشبكة", color = Color(0xFFB6D9F5))
+                                    Text(if (scan == null) "بانتظار الفحص" else "تم اكتشاف الراوتر", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        SummaryTile("عناوين مستجيبة", devices.size.toString(), Modifier.weight(1f))
+                                        SummaryTile("البوابة", scan?.gateway ?: "—", Modifier.weight(1f))
+                                    }
+                                    Text(message, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    Button(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                        else Icon(Icons.Default.NetworkCheck, null)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(if (busy) "جارٍ الفحص" else "فحص الشبكة الآن")
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            Text("الوصول السريع", color = Color.White, fontWeight = FontWeight.Bold)
+                            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                                modifier = Modifier.height(184.dp),
+                                userScrollEnabled = false,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                item { DashboardAction("الأجهزة", Icons.Default.Devices) { tab = 1 } }
+                                item { DashboardAction("الراوتر", Icons.Default.Router) { tab = 2 } }
+                                item { DashboardAction("الحماية", Icons.Default.Security) { tab = 3 } }
+                                item { DashboardAction("التقارير", Icons.Default.Assessment) { tab = 3 } }
+                            }
+                        }
+                        item {
+                            Text("ملخص الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
+                            InfoCard("الشركة المحتملة", scan?.vendor ?: "غير معروفة")
+                            InfoCard("الموديل", scan?.modelHint ?: "غير محدد بعد")
+                        }
+                    }
+                    1 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
+                        item { Text("الأجهزة المتصلة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text(devices.size.toString(), color = Accent, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                                    Text("عناوين استجابت للفحص. لا نعتبرها كلها أجهزة مستقلة دون MAC صالح أو تأكيد من الراوتر.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    Button(onClick = { showDevices = true }, enabled = devices.isNotEmpty(), modifier = Modifier.fillMaxWidth()) { Text("فتح قائمة الأجهزة") }
+                                    OutlinedButton(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("إعادة الفحص") }
+                                }
+                            }
+                        }
+                        item {
+                            Text("أحدث النتائج", color = Color.White, fontWeight = FontWeight.Bold)
+                            devices.take(4).forEach { DeviceCard(it) }
+                            if (devices.isEmpty()) Text("لا توجد نتائج بعد. ابدأ الفحص من الرئيسية.", color = Muted)
+                        }
+                    }
+                    2 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
+                        item { Text("الراوتر والشبكة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                        item { InfoCard("عنوان البوابة", scan?.gateway ?: "—") }
+                        item { InfoCard("عنوان الهاتف", scan?.localIp ?: "—") }
+                        item { InfoCard("قناع الشبكة", scan?.mask ?: "—") }
+                        item { InfoCard("الشركة", scan?.vendor ?: "غير معروفة") }
+                        item { InfoCard("الموديل", scan?.modelHint ?: "غير محدد") }
+                        item { InfoCard("صفحة الإدارة", scan?.adminUrl?.ifBlank { "غير متاحة" } ?: "—") }
+                        item { InfoCard("استجابة الصفحة", scan?.httpStatus?.let { "HTTP " + it } ?: "—") }
+                        item {
+                            scan?.adminUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                                OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) { Text("فتح صفحة إدارة الراوتر") }
+                            }
+                            OutlinedButton(onClick = { showMikrotik = !showMikrotik }, modifier = Modifier.fillMaxWidth()) { Text(if (showMikrotik) "إخفاء MikroTik" else "إدارة MikroTik (اختياري)") }
                             if (showMikrotik) MikrotikConnectPanel(scan?.gateway)
                         }
                     }
-                    Text("الأجهزة المؤكدة على الشبكة (${devices.size})", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("نعرض الأجهزة التي استجابت فعليًا أو لها سجل ARP مكتمل بعنوان MAC صحيح. لا نملأ القائمة بعناوين متسلسلة.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    if (devices.isEmpty()) Text("لم يتم تأكيد أجهزة بعد. قد تمنع بعض الأجهزة فحص الشبكة؛ قائمة الراوتر الرسمية أدق عند توفرها.", color = Muted)
-                    (if (showAllDevices) devices else devices.take(8)).forEach { device -> DeviceCard(device) }
-                    if (devices.size > 8) {
-                        TextButton(onClick = { showAllDevices = !showAllDevices }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (showAllDevices) "عرض أقل" else "عرض باقي الأجهزة (${devices.size - 8})")
-                        }
-                    }
-                }
-                item {
-                    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("مراقبة الأجهزة في الخلفية", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                Text("فحص دوري كل 15 دقيقة تقريبًا عند توفر Wi-Fi. قد يؤخر Android الفحص حسب حالة البطارية والنظام.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
+                        item { Text("الإعدادات والتشخيص", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                        item {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("مراقبة الأجهزة بالخلفية", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("فحص دوري عند توفر Wi-Fi.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    Switch(checked = monitoring, onCheckedChange = {
+                                        monitoring = it
+                                        setDeviceMonitoring(context.applicationContext, it)
+                                    })
+                                }
                             }
-                            Switch(checked = monitoring, onCheckedChange = { enabled ->
-                                monitoring = enabled
-                                setDeviceMonitoring(context.applicationContext, enabled)
-                            })
                         }
+                        item { RouterReportsCard(context) }
+                        item { FeatureCard(Icons.Default.Security, "الحماية", "وظائف الحظر والتحكم تعتمد على دعم الراوتر وصلاحيات المالك.") }
                     }
-                }
-                item {
-                    Text("أدوات الإدارة", color = Color.White, fontWeight = FontWeight.Bold)
-                    FeatureCard(Icons.Default.Devices, "الأجهزة المتصلة", "تفعيل القراءة والحظر يتطلب واجهة موثقة للراوتر وتسجيل دخول المالك.")
-                    FeatureCard(Icons.Default.Security, "إعدادات Wi-Fi والأمان", "سنضيف تغيير الاسم وكلمة المرور لكل موديل بعد التحقق من آلية التحكم.")
-                    FeatureCard(Icons.Default.Router, "إعدادات متقدمة", "LAN وWAN وDNS وDHCP وإعادة التشغيل حسب دعم الشركة والموديل.")
-                    FeatureCard(Icons.Default.Security, "تنبيه الأجهزة الجديدة", "يظهر تنبيه عند اكتشاف جهاز جديد أثناء الفحص اليدوي. المراقبة المستمرة بالخلفية مرحلة لاحقة.")
-                    FeatureCard(Icons.Default.NetworkCheck, "شبكة الضيوف المؤقتة", "اسم وكلمة مرور مستقلان وتشغيل وإيقاف تلقائي، عند دعم Guest Wi-Fi في الراوتر.")
-                    Spacer(Modifier.height(12.dp))
-                    Text("الفحص لا يجرب كلمات مرور ولا يتجاوز تسجيل الدخول. ظهور صفحة الإدارة أو منفذ مفتوح لا يعني أن التحكم متاح.", color = Muted, style = MaterialTheme.typography.bodySmall)
-                    RouterReportsCard(context)
-                    Spacer(Modifier.height(24.dp))
                 }
             }
-        }
         }
     }
 }
 
+@Composable
+private fun SummaryTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier.background(Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp)).padding(12.dp)) {
+        Text(label, color = Color(0xFFB6C8DC), style = MaterialTheme.typography.labelSmall)
+        Text(value, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
 
+@Composable
+private fun DashboardAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = Accent, modifier = Modifier.size(28.dp))
+            Spacer(Modifier.height(7.dp))
+            Text(label, color = Color.White, fontWeight = FontWeight.Medium)
+        }
+    }
+}
 
+@Composable
+private fun DevicesPopup(devices: List<DiscoveredDevice>, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF13243B)), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("قائمة الأجهزة (" + devices.size + ")", color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "إغلاق", tint = Color.White) }
+                }
+                if (devices.size > 4) {
+                    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                        modifier = Modifier.heightIn(max = 520.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) { items(devices.size) { index -> DeviceCompactCard(devices[index]) } }
+                } else {
+                    Column(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        devices.forEach { DeviceCompactCard(it) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceCompactCard(device: DiscoveredDevice) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF203653)), shape = RoundedCornerShape(14.dp)) {
+        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(Icons.Default.Devices, null, tint = Accent)
+            Text(device.hostname ?: "جهاز غير معروف", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(device.ipAddress, color = Muted, style = MaterialTheme.typography.labelSmall)
+            Text(device.macAddress ?: "MAC غير متاح", color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
 @Composable
 private fun DeviceCard(device: DiscoveredDevice) {
     Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
