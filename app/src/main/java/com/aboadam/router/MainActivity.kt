@@ -396,6 +396,7 @@ private fun probeAdminPage(gateway: String, ports: List<Int>): AdminPageProbe {
 
 @Composable
 fun MikrotikConnectPanel(discoveredGateway: String?) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var host by remember(discoveredGateway) { mutableStateOf(discoveredGateway.orEmpty()) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
