@@ -249,6 +249,7 @@ private fun RouterHome(context: Context) {
                             }
                         }
                         item { RouterReportsCard(context) }
+                        item { UpdateManagerCard() }
                         item { FeatureCard(Icons.Default.Security, "الحماية", "وظائف الحظر والتحكم تعتمد على دعم الراوتر وصلاحيات المالك.") }
                     }
                 }
