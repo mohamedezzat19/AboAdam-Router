@@ -1,13 +1,10 @@
 package com.aboadam.router
 
-import android.app.DownloadManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
+import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,10 +23,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,8 +39,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipFile
 
 private data class RouterRelease(val versionName: String, val versionCode: Long, val apkUrl: String)
 
@@ -57,85 +54,56 @@ fun UpdateManagerCard() {
     var latest by remember { mutableStateOf<RouterRelease?>(null) }
     var checking by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
-    var downloadId by remember { mutableLongStateOf(-1L) }
-    val currentCode = remember {
-        if (Build.VERSION.SDK_INT >= 28) context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-        else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0).versionCode.toLong()
+    val currentInfo = remember {
+        context.packageManager.getPackageInfo(context.packageName, 0)
     }
-    val currentName = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—" }
+    val currentCode = if (Build.VERSION.SDK_INT >= 28) currentInfo.longVersionCode else @Suppress("DEPRECATION") currentInfo.versionCode.toLong()
+    val currentName = currentInfo.versionName ?: "—"
 
     suspend fun checkLatest() {
         checking = true
         status = "جارٍ الاتصال بخادم التحديثات..."
         val result = withContext(Dispatchers.IO) {
             runCatching {
-                val connection = (URL("https://api.github.com/repos/mohamedezzat19/AboAdam-Router/releases/tags/latest").openConnection() as HttpURLConnection)
-                connection.connectTimeout = 12000
-                connection.readTimeout = 12000
+                val connection = URL("https://api.github.com/repos/mohamedezzat19/AboAdam-Router/releases/tags/latest").openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
                 connection.setRequestProperty("Accept", "application/vnd.github+json")
                 connection.setRequestProperty("User-Agent", "AboAdam-Router-Updater")
                 try {
-                    if (connection.responseCode !in 200..299) error("خادم التحديثات أعاد HTTP " + connection.responseCode)
+                    if (connection.responseCode !in 200..299) error("خادم التحديثات أعاد HTTP ${connection.responseCode}")
                     val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                     val assets = json.getJSONArray("assets")
                     var apk: String? = null
+                    var assetName: String? = null
                     for (i in 0 until assets.length()) {
                         val asset = assets.getJSONObject(i)
-                        if (asset.optString("name").endsWith(".apk", true)) {
+                        val name = asset.optString("name")
+                        if (name.endsWith(".apk", true) && asset.optString("state") == "uploaded") {
                             apk = asset.optString("browser_download_url")
+                            assetName = name
                             break
                         }
                     }
                     val body = json.optString("body")
                     val code = Regex("(?i)version\\s*code\\s*:\\s*(\\d+)").find(body)?.groupValues?.get(1)?.toLongOrNull()
                         ?: error("بيانات الإصدار المنشورة لا تحتوي رقم versionCode.")
-                    val tag = json.optString("name").ifBlank { json.optString("tag_name") }.removePrefix("AboAdam Router ").removePrefix("v")
-                    RouterRelease(tag, code, apk ?: error("ملف APK غير موجود في الإصدار المنشور."))
+                    val tag = json.optString("name").ifBlank { json.optString("tag_name") }
+                        .removePrefix("AboAdam Router ").removePrefix("v")
+                    val url = apk ?: error("ملف APK غير موجود في الإصدار المنشور.")
+                    if (assetName != "AboAdam-Router-v$tag.apk") error("اسم ملف التحديث لا يطابق رقم الإصدار المنشور.")
+                    RouterRelease(tag, code, url)
                 } finally { connection.disconnect() }
             }
         }
-        result.onSuccess { release ->
-            latest = release
-            status = if (release.versionCode > currentCode) "يتوفر تحديث جديد: ${release.versionName}" else "أنت تستخدم أحدث إصدار متاح."
+        result.onSuccess {
+            latest = it
+            status = if (it.versionCode > currentCode) "يتوفر تحديث جديد: ${it.versionName}" else "أنت تستخدم أحدث إصدار متاح."
         }.onFailure { status = "تعذر التحقق: " + (it.message ?: "خطأ اتصال") }
         checking = false
     }
 
     LaunchedEffect(Unit) { checkLatest() }
-
-    DisposableEffect(context, downloadId) {
-        if (downloadId <= 0L) return@DisposableEffect onDispose { }
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(ctx: Context, intent: Intent) {
-                if (intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) != downloadId) return
-                val manager = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                val query = DownloadManager.Query().setFilterById(downloadId)
-                manager.query(query).use { cursor ->
-                    if (!cursor.moveToFirst()) { status = "لم يتم العثور على ملف التحديث."; downloading = false; return }
-                    val resultIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                    if (cursor.getInt(resultIndex) != DownloadManager.STATUS_SUCCESSFUL) {
-                        status = "فشل تنزيل التحديث. حاول مرة أخرى."
-                        downloading = false
-                        return
-                    }
-                }
-                val apkUri = manager.getUriForDownloadedFile(downloadId)
-                if (apkUri == null) { status = "تم التنزيل لكن تعذر فتح ملف APK."; downloading = false; return }
-                val install = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(apkUri, "application/vnd.android.package-archive")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                runCatching { ctx.startActivity(install) }
-                    .onSuccess { status = "اكتمل التنزيل. وافق على التثبيت من شاشة Android." }
-                    .onFailure { status = "تم التنزيل. افتح إشعار التنزيل لتثبيت التحديث." }
-                downloading = false
-            }
-        }
-        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        else @Suppress("DEPRECATION") context.registerReceiver(receiver, filter)
-        onDispose { runCatching { context.unregisterReceiver(receiver) } }
-    }
 
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xD91A2B48)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -144,30 +112,98 @@ fun UpdateManagerCard() {
             Text(status, color = Color(0xFFB7C8DC))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(enabled = !checking && !downloading, onClick = { scope.launch { checkLatest() } }, modifier = Modifier.weight(1f)) {
-                    if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.Refresh, null)
+                    if (checking) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Refresh, null)
                     Spacer(Modifier.width(6.dp))
                     Text("فحص التحديث")
                 }
                 Button(enabled = latest != null && latest!!.versionCode > currentCode && !downloading, onClick = {
                     val release = latest ?: return@Button
-                    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                    val request = DownloadManager.Request(Uri.parse(release.apkUrl))
-                        .setTitle("AboAdam Router ${release.versionName}")
-                        .setDescription("تنزيل تحديث التطبيق")
-                        .setMimeType("application/vnd.android.package-archive")
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "AboAdam-Router-${release.versionName}.apk")
-                    downloadId = manager.enqueue(request)
                     downloading = true
-                    status = "جارٍ تنزيل الإصدار ${release.versionName}..."
+                    status = "جارٍ تنزيل الإصدار ${release.versionName} داخل التطبيق..."
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) {
+                            runCatching { downloadAndValidateUpdate(context, release) }
+                        }
+                        result.onSuccess { apkFile ->
+                            status = "تم تنزيل الملف والتحقق منه. جارٍ فتح شاشة تثبيت Android..."
+                            try {
+                                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
+                                if (Build.VERSION.SDK_INT >= 26 && !context.packageManager.canRequestPackageInstalls()) {
+                                    val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    context.startActivity(settings)
+                                    status = "اسمح للتطبيق بتثبيت التحديثات، ثم ارجع واضغط «تنزيل وتثبيت» مرة أخرى."
+                                } else {
+                                    val install = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, "application/vnd.android.package-archive")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                    context.startActivity(install)
+                                    status = "الملف محفوظ داخل التطبيق. أكّد التثبيت من شاشة Android."
+                                }
+                            } catch (e: Exception) {
+                                status = "الملف سليم ومحفوظ داخل التطبيق، لكن تعذر فتح المثبّت: ${e.message ?: "خطأ غير معروف"}"
+                            }
+                        }.onFailure {
+                            status = "فشل تنزيل/فحص التحديث: ${it.message ?: "ملف غير صالح"}. لم يتم فتح المثبّت."
+                        }
+                        downloading = false
+                    }
                 }, modifier = Modifier.weight(1f)) {
-                    if (downloading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Default.Download, null)
+                    if (downloading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Download, null)
                     Spacer(Modifier.width(6.dp))
-                    Text("تنزيل وتثبيت")
+                    Text(if (downloading) "جارٍ التنزيل" else "تنزيل وتثبيت")
                 }
             }
         }
+    }
+}
+
+private fun downloadAndValidateUpdate(context: Context, release: RouterRelease): File {
+    val updatesDir = File(context.filesDir, "updates").apply { if (!exists() && !mkdirs()) error("تعذر إنشاء مجلد التحديث الداخلي.") }
+    val apkFile = File(updatesDir, "AboAdam-Router-${release.versionName}.apk")
+    val tempFile = File(updatesDir, "update-${release.versionCode}.part")
+    var connection: HttpURLConnection? = null
+    try {
+        connection = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 30000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "AboAdam-Router-Updater")
+            setRequestProperty("Accept", "application/octet-stream")
+        }
+        if (connection.responseCode !in 200..299) error("فشل خادم التنزيل: HTTP ${connection.responseCode}")
+        val contentType = connection.contentType.orEmpty()
+        if (contentType.contains("text/html", true)) error("الخادم أرسل صفحة ويب بدل ملف APK.")
+        connection.inputStream.use { input ->
+            tempFile.outputStream().buffered().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                }
+                output.flush()
+            }
+        }
+        if (!tempFile.isFile || tempFile.length() < 1_000_000L) error("حجم ملف APK غير مكتمل.")
+        val header = ByteArray(4)
+        tempFile.inputStream().use { if (it.read(header) != 4) error("ملف التحديث فارغ.") }
+        if (header[0] != 0x50.toByte() || header[1] != 0x4b.toByte()) error("الملف المستلم ليس حزمة APK صحيحة.")
+        ZipFile(tempFile).use { zip ->
+            if (zip.getEntry("AndroidManifest.xml") == null || zip.getEntry("classes.dex") == null) error("مكونات APK الأساسية ناقصة.")
+        }
+        val archiveInfo = context.packageManager.getPackageArchiveInfo(tempFile.absolutePath, 0)
+            ?: error("تعذر قراءة معلومات حزمة APK.")
+        val archiveCode = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else @Suppress("DEPRECATION") archiveInfo.versionCode.toLong()
+        if (archiveInfo.packageName != context.packageName) error("الحزمة لا تخص AboAdam Router.")
+        if (archiveCode != release.versionCode) error("رقم إصدار الملف لا يطابق الإصدار المعلن.")
+        if (apkFile.exists() && !apkFile.delete()) error("تعذر استبدال ملف التحديث القديم.")
+        if (!tempFile.renameTo(apkFile)) error("تعذر حفظ ملف التحديث داخل التطبيق.")
+        updatesDir.listFiles()?.filter { it.isFile && it.name != apkFile.name }?.forEach { it.delete() }
+        return apkFile
+    } finally {
+        connection?.disconnect()
+        if (tempFile.exists()) tempFile.delete()
     }
 }
