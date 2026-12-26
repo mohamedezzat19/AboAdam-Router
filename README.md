@@ -1,5 +1,14 @@
 # AboAdam Router
 
+## Version 1.0.16 — interface polish
+- Refreshes the Arabic RTL dashboard with a more consistent premium dark theme.
+- Adds distinct accent colors and icon tiles for Devices, Router, Protection and Reports.
+- Refines the fixed bottom navigation selected states and visual hierarchy.
+- Keeps the compact device popup behavior: a vertical list for small results and a two-column grid for larger lists.
+- No router-control capability is claimed by this UI update; controls remain dependent on verified router integrations.
+
+# AboAdam Router
+
 ## Version 1.0.11 — MikroTik interface counters
 - Reads read-only per-interface byte counters (`rx-byte`, `tx-byte`) with interface name, type and running state.
 - These are cumulative interface totals since router startup or last counter reset; they are not per-device or monthly usage. Device-level accounting needs per-client queue/accounting counters and periodic collection, and is not claimed by this build.
