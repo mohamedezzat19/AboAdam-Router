@@ -75,13 +75,14 @@ fun UpdateManagerCard() {
                     val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
                     val assets = json.getJSONArray("assets")
                     var apk: String? = null
-                    var assetName: String? = null
+                    val expectedAssetName = "AboAdam-Router-v" + json.optString("name")
+                        .removePrefix("AboAdam Router ").removePrefix("v") + ".apk"
                     for (i in 0 until assets.length()) {
                         val asset = assets.getJSONObject(i)
-                        val name = asset.optString("name")
-                        if (name.endsWith(".apk", true) && asset.optString("state") == "uploaded") {
+                        // A release may retain APKs from older versions. Never take the first APK:
+                        // select only the asset whose filename matches this release version.
+                        if (asset.optString("name") == expectedAssetName && asset.optString("state") == "uploaded") {
                             apk = asset.optString("browser_download_url")
-                            assetName = name
                             break
                         }
                     }
@@ -91,7 +92,6 @@ fun UpdateManagerCard() {
                     val tag = json.optString("name").ifBlank { json.optString("tag_name") }
                         .removePrefix("AboAdam Router ").removePrefix("v")
                     val url = apk ?: error("ملف APK غير موجود في الإصدار المنشور.")
-                    if (assetName != "AboAdam-Router-v$tag.apk") error("اسم ملف التحديث لا يطابق رقم الإصدار المنشور.")
                     RouterRelease(tag, code, url)
                 } finally { connection.disconnect() }
             }
