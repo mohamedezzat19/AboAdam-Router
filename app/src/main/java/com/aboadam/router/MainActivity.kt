@@ -418,8 +418,8 @@ fun MikrotikConnectPanel(discoveredGateway: String?) {
                 password = ""
                 scope.launch {
                     val result = withContext(Dispatchers.IO) { runCatching { RouterOsApi(host.trim()).readSnapshot(username.trim(), secret) } }
-                    result.onSuccess { snapshot = it; status = "تم الاتصال بنجاح. البيانات التالية مقروءة من الراوتر مباشرة." }
-                        .onFailure { snapshot = null; status = "فشل الاتصال: " + (it.message ?: "تحقق من IP والمنفذ والصلاحيات.") }
+                    result.onSuccess { snapshot = it; status = "تم الاتصال بنجاح. البيانات التالية مقروءة من الراوتر مباشرة."; RouterDiagnostics.record(context, "نجح الاتصال الإداري بمايكروتيك") }
+                        .onFailure { snapshot = null; status = "فشل الاتصال: " + (it.message ?: "تحقق من IP والمنفذ والصلاحيات."); RouterDiagnostics.record(context, "فشل الاتصال بمايكروتيك", it) }
                     busy = false
                 }
             }, modifier = Modifier.fillMaxWidth()) {
