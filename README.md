@@ -1,4 +1,11 @@
-# AboAdam Router — Version 1.0.18
+# AboAdam Router — Version 1.0.19
+
+## Version 1.0.19 — router connection transparency
+- Shows the router administration page protocol and warns when the detected page uses unencrypted HTTP.
+- Lists the common management ports that responded during discovery.
+- Clarifies that vendor detection is a fingerprint-based estimate and does not claim an exact model from a web-page title.
+- These are diagnostic observations only; they do not imply that login, blocking, speed limits, guest Wi-Fi, or other controls are supported on the detected router.
+
 
 ## Version 1.0.16 — interface polish
 - Refreshes the Arabic RTL dashboard with a more consistent premium dark theme.
