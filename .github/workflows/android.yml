@@ -3,6 +3,12 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish this tested build as a public GitHub Release"
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: write
 concurrency:
@@ -86,31 +92,84 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
-      - name: Read app version
+      - name: Read APK version and prepare release filename
         id: app
         run: |
-          VERSION_NAME=$(grep -o 'versionName = "[^"]*"' app/build.gradle.kts | cut -d'"' -f2)
-          VERSION_CODE=$(grep -o 'versionCode = [0-9]*' app/build.gradle.kts | awk '{print $3}')
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
+          VERSION_NAME="$(printf '%s\\n' "$BADGING" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          VERSION_CODE="$(printf '%s\\n' "$BADGING" | sed -n "s/^package:.*versionCode='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          PACKAGE_NAME="$(printf '%s\\n' "$BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+          test "$PACKAGE_NAME" = "com.aboadam.router"
+          test "$VERSION_CODE" -gt 22
+          FILENAME="AboAdam-Router-v$VERSION_NAME.apk"
+          cp "$APK" "$FILENAME"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "filename=$FILENAME" >> "$GITHUB_OUTPUT"
+      - name: Generate verified update manifest
+        shell: bash
+        env:
+          VERSION_NAME: ${{ steps.app.outputs.name }}
+          VERSION_CODE: ${{ steps.app.outputs.code }}
+          APK_FILENAME: ${{ steps.app.outputs.filename }}
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK_FILENAME" > "$RUNNER_TEMP/apk-signature.txt"
+          SIGNER_SHA256="$(sed -n 's/.*certificate SHA-256 digest: *//p' "$RUNNER_TEMP/apk-signature.txt" | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          APK_SHA256="$(sha256sum "$APK_FILENAME" | awk '{print $1}')"
+          APK_SIZE="$(stat -c '%s' "$APK_FILENAME")"
+          export SIGNER_SHA256 APK_SHA256 APK_SIZE
+          test "${#SIGNER_SHA256}" -eq 64
+          test "${#APK_SHA256}" -eq 64
+          python3 - <<'PY'
+          import json, os
+          filename = os.environ["APK_FILENAME"]
+          manifest = {
+              "schema": 1,
+              "appId": "router",
+              "packageName": "com.aboadam.router",
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "versionName": os.environ["VERSION_NAME"],
+              "signerSha256": os.environ["SIGNER_SHA256"],
+              "assets": {
+                  filename: {
+                      "name": filename,
+                      "sha256": os.environ["APK_SHA256"],
+                      "sizeBytes": int(os.environ["APK_SIZE"])
+                  }
+              }
+          }
+          with open("update.json", "w", encoding="utf-8") as f:
+              json.dump(manifest, f, ensure_ascii=False, indent=2)
+              f.write("\\n")
+          PY
+
       - name: Publish latest release APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "AboAdam-Router-v${{ steps.app.outputs.name }}.apk"
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          printf '%s\\n\\nVersion code: %s.\\n' "${{ steps.app.outputs.name }}" "${{ steps.app.outputs.code }}" > "$NOTES"
           if gh release view latest >/dev/null 2>&1; then
-            # Keep the latest release unambiguous: remove older APK assets before uploading this build.
             gh release view latest --json assets --jq '.assets[].name' | while IFS= read -r asset; do
               case "$asset" in
-                AboAdam-Router-v*.apk) gh release delete-asset latest "$asset" --yes || true ;;
+                AboAdam-Router-v*.apk|update.json) gh release delete-asset latest "$asset" --yes || true ;;
               esac
             done
-            gh release upload latest "AboAdam-Router-v${{ steps.app.outputs.name }}.apk" --clobber
-            gh release edit latest --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes "Automatic signed update for AboAdam Router. Version code: ${{ steps.app.outputs.code }}."
+            gh release upload latest "${{ steps.app.outputs.filename }}" update.json --clobber
+            gh release edit latest --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes-file "$NOTES"
           else
-            gh release create latest "AboAdam-Router-v${{ steps.app.outputs.name }}.apk" --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes "Automatic signed update. Version code: ${{ steps.app.outputs.code }}."
+            gh release create latest "${{ steps.app.outputs.filename }}" update.json --title "AboAdam Router ${{ steps.app.outputs.name }}" --notes-file "$NOTES"
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: AboAdam-Router-release-v${{ steps.app.outputs.name }}
-          path: AboAdam-Router-v${{ steps.app.outputs.name }}.apk
+          path: |
+            ${{ steps.app.outputs.filename }}
+            update.json
