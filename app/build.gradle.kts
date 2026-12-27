@@ -10,8 +10,10 @@ android {
         applicationId = "com.aboadam.router"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.0.22"
+        // Preserve the existing installed baseline (22) and keep every CI build monotonic.
+        val ciRun = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
+        versionCode = 22 + ciRun
+        versionName = "1.0.$ciRun"
     }
     signingConfigs {
         create("release") {
