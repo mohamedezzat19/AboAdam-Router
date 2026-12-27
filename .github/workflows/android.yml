@@ -145,7 +145,7 @@ jobs:
           }
           with open("update.json", "w", encoding="utf-8") as f:
               json.dump(manifest, f, ensure_ascii=False, indent=2)
-              f.write("\\n")
+              f.write("\n")
           PY
 
       - name: Publish latest release APK
@@ -155,7 +155,7 @@ jobs:
         run: |
           set -euo pipefail
           NOTES="$RUNNER_TEMP/release-notes.md"
-          printf '%s\\n\\nVersion code: %s.\\n' "${{ steps.app.outputs.name }}" "${{ steps.app.outputs.code }}" > "$NOTES"
+          printf '%s\n\nVersion code: %s.\n' "${{ steps.app.outputs.name }}" "${{ steps.app.outputs.code }}" > "$NOTES"
           if gh release view latest >/dev/null 2>&1; then
             gh release view latest --json assets --jq '.assets[].name' | while IFS= read -r asset; do
               case "$asset" in
