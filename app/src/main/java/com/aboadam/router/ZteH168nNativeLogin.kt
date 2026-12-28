@@ -60,6 +60,7 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
             !exact -> "لم يتم تأكيد ZTE ZXHN H168N من صفحة الراوتر؛ لن نرسل بيانات الدخول."
             parsed == null -> "تم تأكيد الموديل، لكن نموذج الدخول غير قابل للاكتشاف تلقائيًا أو يعتمد على JavaScript."
             parsed.hasChallenge -> "نموذج الدخول يحتوي على تحقق إضافي أو CAPTCHA؛ أوقفنا الإرسال حتى ندعم التحقق بشكل صحيح."
+            parsed.method != "POST" -> "نموذج الدخول يستخدم GET؛ أوقفنا الإرسال حتى لا تظهر كلمة المرور في عنوان URL."
             parsed.usernameField == null -> "تم اكتشاف نموذج يطلب كلمة مرور فقط."
             else -> "تم اكتشاف نموذج يطلب اسم المستخدم وكلمة المرور."
         }
@@ -69,6 +70,7 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
         val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
         if (!detected.exactH168n) return@withContext "الموديل غير مؤكد؛ تم إيقاف تسجيل الدخول."
         if (detected.hasChallenge) return@withContext "نموذج الدخول يتطلب تحققًا إضافيًا غير مدعوم بعد؛ لم نرسل كلمة المرور."
+        if (detected.method != "POST") return@withContext "لن نرسل كلمة المرور عبر GET حتى لا تظهر في سجل العناوين أو السجلات."
         if (detected.usernameField != null && username.isBlank()) return@withContext "اكتب اسم المستخدم."
         if (password.isEmpty()) return@withContext "اكتب كلمة المرور."
 
@@ -79,15 +81,12 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
             URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
         }
         val target = URL(URL(baseUrl), detected.action)
-        if (target.host != gateway || (target.protocol != "http" && target.protocol != "https")) {
-            return@withContext "رفضنا نموذج الدخول لأنه يحاول إرسال البيانات إلى عنوان مختلف."
+        val origin = URL(baseUrl)
+        if (target.host != origin.host || target.port != origin.port ||
+            target.protocol != origin.protocol || (target.protocol != "http" && target.protocol != "https")) {
+            return@withContext "رفضنا نموذج الدخول لأنه لا يطابق عنوان الراوتر المحلي الأصلي."
         }
-        val response = if (detected.method == "GET") {
-            val separator = if (target.query.isNullOrBlank()) "?" else "&"
-            request("GET", target.toString() + separator + body)
-        } else {
-            request("POST", target.toString(), body)
-        }
+        val response = request("POST", target.toString(), body)
         val html = response.second
         val stillLogin = parseLoginForm(html, true) != null
         val hasSessionCookie = cookies.keys.any { it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true) }
@@ -103,7 +102,7 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
             requestMethod = method
             connectTimeout = 3500
             readTimeout = 4500
-            instanceFollowRedirects = true
+            instanceFollowRedirects = false
             setRequestProperty("User-Agent", "AboAdamRouter/1.0")
             setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*")
             if (cookies.isNotEmpty()) setRequestProperty("Cookie", cookies.entries.joinToString("; ") { it.key + "=" + it.value })
