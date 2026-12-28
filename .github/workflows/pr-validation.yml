@@ -1,0 +1,31 @@
+name: Android PR Validation
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '**/*.kt'
+      - '**/*.kts'
+      - '**/*.xml'
+      - 'gradle/**'
+      - '.github/workflows/**'
+      - 'assets/**'
+permissions:
+  contents: read
+concurrency:
+  group: android-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Compile debug APK (no signing secrets, no release)
+        run: gradle --no-daemon assembleDebug
