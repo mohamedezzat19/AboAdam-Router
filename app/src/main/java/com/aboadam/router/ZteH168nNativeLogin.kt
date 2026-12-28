@@ -78,7 +78,9 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
         hardwareHint = Regex("(?i)(?:hardware|hw)(?:\\s+version)?\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{1,24})")
             .find(pageText)?.groupValues?.get(1)
         val parsed = parseLoginForm(html, exact)
-        form = parsed
+        // Some router firmwares render the challenge image/widget outside the form.
+        // Fail closed if the full document advertises a CAPTCHA or verification code.
+        form = parsed?.copy(hasChallenge = parsed.hasChallenge || hasDocumentChallenge(html))
         when {
             !exact -> "لم يتم تأكيد ZTE ZXHN H168N من صفحة الراوتر؛ لن نرسل بيانات الدخول."
             parsed == null -> "تم تأكيد الموديل، لكن نموذج الدخول غير قابل للاكتشاف تلقائيًا أو يعتمد على JavaScript."
@@ -203,6 +205,17 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             }
         }
         return result.values.toList()
+    }
+
+    private fun hasDocumentChallenge(html: String): Boolean {
+        val markers = Regex(
+            "(?i)captcha|check[_-]?code|validate[_-]?code|verify[_-]?code|security[_-]?code|verification code"
+        )
+        if (markers.containsMatchIn(html)) return true
+        val challengeResource = Regex(
+            """(?is)<(?:img|iframe|script|input)\\b[^>]*(?:src|id|name|class)\\s*=\\s*["'][^"']*(?:captcha|checkcode|validatecode|verifycode|securitycode)[^"']*["']"""
+        )
+        return challengeResource.containsMatchIn(html)
     }
 
     private fun parseLoginForm(html: String, exact: Boolean): LoginForm? {
