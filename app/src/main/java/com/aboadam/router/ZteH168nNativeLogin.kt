@@ -42,13 +42,13 @@ private data class LoginForm(
  * Native, same-origin login experiment for the exact ZTE H168N page discovered at runtime.
  * It does not assume a vendor CGI path or a fixed token name. Unsupported/JS-only forms fail closed.
  */
-private class ZteH168nNativeSession(private val gateway: String) {
+private class ZteH168nNativeSession(private val gateway: String, private val baseUrl: String) {
     private val cookies = linkedMapOf<String, String>()
     private var form: LoginForm? = null
     private var authenticated = false
 
     suspend fun inspect(): String = withContext(Dispatchers.IO) {
-        val page = request("GET", "http://$gateway/")
+        val page = request("GET", baseUrl)
         val html = page.second
         val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1).orEmpty()
         val exact = Regex("(?i)\\bZXHN\\s*H168N\\b").containsMatchIn(html) &&
@@ -75,7 +75,7 @@ private class ZteH168nNativeSession(private val gateway: String) {
         val body = values.entries.joinToString("&") {
             URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
         }
-        val target = URL(URL("http://$gateway/"), detected.action)
+        val target = URL(URL(baseUrl), detected.action)
         if (target.host != gateway || (target.protocol != "http" && target.protocol != "https")) {
             return@withContext "رفضنا نموذج الدخول لأنه يحاول إرسال البيانات إلى عنوان مختلف."
         }
@@ -161,17 +161,17 @@ private class ZteH168nNativeSession(private val gateway: String) {
 }
 
 @Composable
-fun ZteH168nNativeLoginCard(gateway: String) {
-    val session = remember(gateway) { ZteH168nNativeSession(gateway) }
+fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
+    val baseUrl = remember(gateway, adminUrl) { adminUrl.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: "http://$gateway/" }\n    val session = remember(gateway, baseUrl) { ZteH168nNativeSession(gateway, baseUrl) }
     val scope = rememberCoroutineScope()
-    var username by remember(gateway) { mutableStateOf("") }
-    var password by remember(gateway) { mutableStateOf("") }
-    var status by remember(gateway) { mutableStateOf("جارٍ فحص صفحة الراوتر لاكتشاف نموذج الدخول...") }
-    var usernameRequired by remember(gateway) { mutableStateOf(true) }
-    var busy by remember(gateway) { mutableStateOf(false) }
-    var inspected by remember(gateway) { mutableStateOf(false) }
+    var username by remember(gateway, baseUrl) { mutableStateOf("") }
+    var password by remember(gateway, baseUrl) { mutableStateOf("") }
+    var status by remember(gateway, baseUrl) { mutableStateOf("جارٍ فحص صفحة الراوتر لاكتشاف نموذج الدخول...") }
+    var usernameRequired by remember(gateway, baseUrl) { mutableStateOf(true) }
+    var busy by remember(gateway, baseUrl) { mutableStateOf(false) }
+    var inspected by remember(gateway, baseUrl) { mutableStateOf(false) }
 
-    LaunchedEffect(gateway) {
+    LaunchedEffect(gateway, baseUrl) {
         busy = true
         status = runCatching { session.inspect() }.getOrElse { "تعذر قراءة صفحة الراوتر: ${it.javaClass.simpleName}" }
         usernameRequired = !status.contains("كلمة مرور فقط")
