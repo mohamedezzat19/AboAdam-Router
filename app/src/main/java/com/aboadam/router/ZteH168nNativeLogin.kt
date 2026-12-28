@@ -213,7 +213,7 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
         )
         if (markers.containsMatchIn(html)) return true
         val challengeResource = Regex(
-            """(?is)<(?:img|iframe|script|input)\\b[^>]*(?:src|id|name|class)\\s*=\\s*["'][^"']*(?:captcha|checkcode|validatecode|verifycode|securitycode)[^"']*["']"""
+            """(?is)<(?:img|iframe|script|input)\b[^>]*(?:src|id|name|class)\s*=\s*["'][^"']*(?:captcha|checkcode|validatecode|verifycode|securitycode)[^"']*["']"""
         )
         return challengeResource.containsMatchIn(html)
     }
