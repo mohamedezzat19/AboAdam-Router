@@ -138,11 +138,18 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
                 Regex("(?is)\\b$name\\s*=\\s*['\"]([^'\"]*)['\"]").find(raw)?.groupValues?.get(1)
             val password = inputs.firstOrNull { attr(it, "type").equals("password", true) } ?: continue
             val passwordName = attr(password, "name")?.takeIf { it.isNotBlank() } ?: continue
-            val username = inputs.firstOrNull {
+            val visibleTextInputs = inputs.filter {
                 val type = attr(it, "type").orEmpty().lowercase()
+                type == "text" || type == "email"
+            }
+            val username = (visibleTextInputs.firstOrNull {
                 val name = attr(it, "name").orEmpty().lowercase()
-                (type == "text" || type == "email") && (name.contains("user") || name.contains("login") || name.contains("account"))
-            }?.let { attr(it, "name")?.takeIf(String::isNotBlank) }
+                name.contains("user") || name.contains("login") || name.contains("account")
+            } ?: visibleTextInputs.firstOrNull {
+                val name = attr(it, "name").orEmpty().lowercase()
+                !name.contains("captcha") && !name.contains("verify") && !name.contains("validate") &&
+                    !name.contains("token") && !name.contains("code")
+            })?.let { attr(it, "name")?.takeIf(String::isNotBlank) }
             val hasChallenge = inputs.any { input ->
                 val name = attr(input, "name").orEmpty().lowercase()
                 name.contains("captcha") || name.contains("validate") || name.contains("verify") || name.contains("checkcode")
