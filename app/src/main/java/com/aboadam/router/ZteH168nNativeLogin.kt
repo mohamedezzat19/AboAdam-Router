@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.aboadam.router.core.RouterClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,11 +51,14 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
     private var authenticated = false
     private var firmwareHint: String? = null
     private var hardwareHint: String? = null
+    private var visibleClientRows: List<RouterClient> = emptyList()
 
     fun securityNotice(): String? = when (firmwareHint?.uppercase()) {
         "V3.5.0_EG1T5_TE" -> "تنبيه أمني: نشرة ZTE تذكر هذا الإصدار ضمن الإصدارات المتأثرة بمشكلة CSRF. لا نفعّل أوامر تغيير الإعدادات قبل التأكد من تحديث آمن من مزود الخدمة."
         else -> null
     }
+
+    fun detectedClients(): List<RouterClient> = visibleClientRows
 
     fun detectedVersions(): String = listOfNotNull(
         firmwareHint?.let { "Firmware: $it" },
@@ -110,7 +114,8 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
         val stillLogin = parseLoginForm(html, true) != null
         val hasSessionCookie = cookies.keys.any { it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true) }
         authenticated = response.first in 200..299 && !stillLogin && hasSessionCookie
-        if (authenticated) "تم قبول الدخول مبدئيًا. لم تُفعّل أوامر التحكم قبل التحقق من واجهة هذا الـFirmware."
+        visibleClientRows = if (authenticated) parseVisibleClientRows(html) else emptyList()
+        if (authenticated) "تم قبول الدخول مبدئيًا. عُرضت فقط صفوف الأجهزة التي أمكن قراءتها من الصفحة الحالية."
         else "لم نتمكن من إثبات نجاح الدخول. قد يتطلب هذا الـFirmware رمزًا أو JavaScript أو تحققًا إضافيًا."
     }
 
@@ -144,6 +149,37 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun parseVisibleClientRows(html: String): List<RouterClient> {
+        val rows = Regex("(?is)<tr\\b[^>]*>(.*?)</tr>").findAll(html)
+        val result = linkedMapOf<String, RouterClient>()
+        val ipPattern = Regex("(?<![0-9])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9])")
+        val macPattern = Regex("(?i)(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])")
+        rows.forEach { row ->
+            val content = row.groupValues[1]
+            val ips = ipPattern.findAll(content).map { it.value }.filter { ip ->
+                val octets = ip.split(".").mapNotNull(String::toIntOrNull)
+                octets.size == 4 && octets.all { it in 0..255 } && octets[0] !in setOf(0, 127, 224, 255)
+            }.distinct().toList()
+            val macs = macPattern.findAll(content).map { it.value.replace('-', ':').uppercase() }.distinct().toList()
+            if (ips.size == 1 && macs.size == 1) {
+                val firstOctet = macs[0].substringBefore(":").toIntOrNull(16) ?: return@forEach
+                if ((firstOctet and 1) != 0 || macs[0] == "00:00:00:00:00:00") return@forEach
+                val plain = content.replace(Regex("(?is)<[^>]+>"), " ").replace("&nbsp;", " ")
+                    .replace(Regex("\\s+"), " ").trim()
+                val name = plain.takeIf { it.isNotBlank() && it != ips[0] && it != macs[0] }?.take(80)
+                result[macs[0]] = RouterClient(
+                    ipAddress = ips[0],
+                    macAddress = macs[0],
+                    hostname = name,
+                    connectionType = null,
+                    isOnline = true,
+                    isKnown = false
+                )
+            }
+        }
+        return result.values.toList()
     }
 
     private fun parseLoginForm(html: String, exact: Boolean): LoginForm? {
@@ -228,6 +264,12 @@ fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
             session.detectedVersions().takeIf { it.isNotBlank() }?.let { Text("$it • قراءة أولية من الصفحة", color = Color(0xFF9BAEC4), style = MaterialTheme.typography.labelSmall) }
             session.securityNotice()?.let { Text(it, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall) }
             Text(status, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall)
+            if (session.isAuthenticated()) {
+                Text("أجهزة ظهرت في صفحة الراوتر: ${session.detectedClients().size}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                session.detectedClients().take(12).forEach { client ->
+                    Text("${client.hostname ?: "جهاز"} • ${client.ipAddress} • ${client.macAddress}", color = Color(0xFF9BAEC4), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (usernameRequired) {
                 OutlinedTextField(
                     value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(),
