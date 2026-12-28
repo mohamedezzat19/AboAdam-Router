@@ -279,7 +279,7 @@ private fun RouterHome(context: Context) {
                         item {
                             val gateway = scan?.gateway.orEmpty()
                             if (gateway.isNotBlank()) {
-                                ZteH168nNativeLoginCard(gateway)
+                                ZteH168nNativeLoginCard(gateway, scan?.adminUrl.orEmpty())
                             } else {
                                 InfoCard("تسجيل الدخول", "اكتشف بوابة الراوتر أولًا")
                             }
