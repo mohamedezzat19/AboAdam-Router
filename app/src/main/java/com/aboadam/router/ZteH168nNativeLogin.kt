@@ -264,7 +264,8 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             }
             return LoginForm(
                 action = attr(attrs, "action") ?: "/",
-                method = (attr(attrs, "method") ?: "POST").uppercase().takeIf { it == "GET" || it == "POST" } ?: "POST",
+                // HTML defaults an omitted or invalid form method to GET; fail closed rather than assuming POST.
+                method = (attr(attrs, "method") ?: "GET").uppercase().takeIf { it == "GET" || it == "POST" } ?: "GET",
                 usernameField = username,
                 passwordField = passwordName,
                 hiddenFields = hidden,
