@@ -1,6 +1,12 @@
-# AboAdam Router — Version 1.0.22
+# AboAdam Router — Version 1.0.23
 
 AboAdam Router is focused on **consumer/home broadband routers** used in Egypt first, then the UAE. MikroTik and RouterOS are out of scope and are not included in the app.
+
+## Version 1.0.23 — improved device discovery visibility
+- Uses successful TCP probe results instead of discarding them after the scan.
+- Shows responsive IPs even when Android does not expose their ARP/MAC entry.
+- Clearly labels TCP-only observations as identity-unverified; they do not trigger new-device alerts or enter the known-device baseline.
+- Keeps MAC-verified observations distinct from service responders to avoid claiming every responding IP is a confirmed physical device.
 
 ## Version 1.0.22 — network health diagnostics
 - Adds an on-demand network health check for gateway TCP response, DNS resolution, and HTTPS internet connectivity.
