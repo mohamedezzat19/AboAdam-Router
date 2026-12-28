@@ -43,7 +43,7 @@ private data class LoginForm(
  * Native, same-origin login experiment for the exact ZTE H168N page discovered at runtime.
  * It does not assume a vendor CGI path or a fixed token name. Unsupported/JS-only forms fail closed.
  */
-private class ZteH168nNativeSession(private val gateway: String, private val baseUrl: String) {
+private class ZteH168nNativeSession(private val baseUrl: String) {
     private val cookies = linkedMapOf<String, String>()
     private var form: LoginForm? = null
     private var authenticated = false
@@ -176,7 +176,8 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
 
 @Composable
 fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
-    val baseUrl = remember(gateway, adminUrl) { adminUrl.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: "http://$gateway/" }\n    val session = remember(gateway, baseUrl) { ZteH168nNativeSession(gateway, baseUrl) }
+    val baseUrl = remember(gateway, adminUrl) { adminUrl.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: "http://$gateway/" }
+    val session = remember(gateway, baseUrl) { ZteH168nNativeSession(baseUrl) }
     val scope = rememberCoroutineScope()
     var username by remember(gateway, baseUrl) { mutableStateOf("") }
     var password by remember(gateway, baseUrl) { mutableStateOf("") }
@@ -221,7 +222,7 @@ fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
                         busy = false
                     }
                 },
-                enabled = inspected && !busy && password.isNotEmpty() && (!usernameRequired || username.isNotBlank()),
+                enabled = inspected && status.startsWith("تم اكتشاف نموذج") && !busy && password.isNotEmpty() && (!usernameRequired || username.isNotBlank()),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 if (busy) CircularProgressIndicator()
