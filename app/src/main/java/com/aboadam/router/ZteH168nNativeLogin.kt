@@ -202,8 +202,10 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             val attrs = match.groupValues[1]
             val contents = match.groupValues[2]
             val inputs = Regex("(?is)<input\\b([^>]*)>").findAll(contents).map { it.groupValues[1] }.toList()
-            fun attr(raw: String, name: String): String? =
-                Regex("(?is)\\b$name\\s*=\\s*['\"]([^'\"]*)['\"]").find(raw)?.groupValues?.get(1)
+            fun attr(raw: String, name: String): String? {
+                val match = Regex("(?is)\\b$name\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(raw)
+                return match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+            }
             val password = inputs.firstOrNull { attr(it, "type").equals("password", true) } ?: continue
             val passwordName = attr(password, "name")?.takeIf { it.isNotBlank() } ?: continue
             val visibleTextInputs = inputs.filter {
