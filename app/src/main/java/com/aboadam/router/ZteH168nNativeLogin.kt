@@ -48,13 +48,25 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
     private val cookies = linkedMapOf<String, String>()
     private var form: LoginForm? = null
     private var authenticated = false
+    private var firmwareHint: String? = null
+    private var hardwareHint: String? = null
+
+    fun detectedVersions(): String = listOfNotNull(
+        firmwareHint?.let { "Firmware: $it" },
+        hardwareHint?.let { "Hardware: $it" }
+    ).joinToString(" • ")
 
     suspend fun inspect(): String = withContext(Dispatchers.IO) {
         val page = request("GET", baseUrl)
         val html = page.second
         val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1).orEmpty()
-        val exact = Regex("(?i)\\bZXHN\\s*H168N\\b").containsMatchIn(html) &&
-            Regex("(?i)\\bZTE\\b").containsMatchIn(html + " " + title)
+        val pageText = title + " " + html
+        val exact = Regex("(?i)\\bZXHN\\s*H168N\\b").containsMatchIn(pageText) &&
+            Regex("(?i)\\bZTE\\b").containsMatchIn(pageText)
+        firmwareHint = Regex("(?i)(?:firmware|software|sw\\s*version|software\\s*version)\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{3,40})")
+            .find(pageText)?.groupValues?.get(1)
+        hardwareHint = Regex("(?i)(?:hardware|hw)\\s*version\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{1,24})")
+            .find(pageText)?.groupValues?.get(1)
         val parsed = parseLoginForm(html, exact)
         form = parsed
         when {
@@ -207,6 +219,7 @@ fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("دخول أصلي إلى ZTE ZXHN H168N", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text("البوابة: $gateway", color = Color(0xFF9BAEC4))
+            session.detectedVersions().takeIf { it.isNotBlank() }?.let { Text("$it • قراءة أولية من الصفحة", color = Color(0xFF9BAEC4), style = MaterialTheme.typography.labelSmall) }
             Text(status, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall)
             if (usernameRequired) {
                 OutlinedTextField(
