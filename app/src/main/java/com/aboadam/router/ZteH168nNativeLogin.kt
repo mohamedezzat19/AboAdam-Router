@@ -79,7 +79,12 @@ private class ZteH168nNativeSession(private val gateway: String) {
         if (target.host != gateway || (target.protocol != "http" && target.protocol != "https")) {
             return@withContext "رفضنا نموذج الدخول لأنه يحاول إرسال البيانات إلى عنوان مختلف."
         }
-        val response = request(detected.method, target.toString(), body)
+        val response = if (detected.method == "GET") {
+            val separator = if (target.query.isNullOrBlank()) "?" else "&"
+            request("GET", target.toString() + separator + body)
+        } else {
+            request("POST", target.toString(), body)
+        }
         val html = response.second
         val stillLogin = parseLoginForm(html, true) != null
         val hasSessionCookie = cookies.keys.any { it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true) }
@@ -144,7 +149,7 @@ private class ZteH168nNativeSession(private val gateway: String) {
             }
             return LoginForm(
                 action = attr(attrs, "action") ?: "/",
-                method = (attr(attrs, "method") ?: "POST").uppercase(),
+                method = (attr(attrs, "method") ?: "POST").uppercase().takeIf { it == "GET" || it == "POST" } ?: "POST",
                 usernameField = username,
                 passwordField = passwordName,
                 hiddenFields = hidden,
