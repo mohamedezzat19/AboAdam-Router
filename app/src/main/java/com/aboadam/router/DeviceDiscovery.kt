@@ -25,8 +25,9 @@ private val DEVICE_PROBE_PORTS = listOf(80, 443, 22, 554, 8080, 5555)
 /**
  * Conservative LAN discovery:
  * - Scans at most the phone's /24 segment (never an arbitrary first 512 IPs).
- * - A device must answer a real TCP connection or have a complete ARP entry with a valid MAC.
- * - Incomplete/zero-MAC ARP rows and unresponsive sequential IPs are never displayed.
+ * - A row is shown only after a TCP response or a complete ARP entry.
+ * - MAC-verified devices are distinguished from TCP-only observations.
+ * - TCP-only rows are not treated as confirmed identities and never trigger alerts.
  */
 suspend fun discoverLocalDevices(
     context: Context,
@@ -41,7 +42,6 @@ suspend fun discoverLocalDevices(
 
     val actualNetwork = local and mask
     val actualBroadcast = actualNetwork or (mask.inv() and 0xffffffffL)
-    // On unusually large LANs, inspect only the /24 containing this phone.
     val scanMask = if (prefix < 24) 0xffffff00L else mask
     val network = local and scanMask
     val broadcast = network or (scanMask.inv() and 0xffffffffL)
@@ -52,24 +52,23 @@ suspend fun discoverLocalDevices(
     val targets = (first..last).map(::longToIpv4)
         .filter { it != localIp && it != gateway && !it.endsWith(".0") && !it.endsWith(".255") }
 
-    val arp = readCompleteArpTable().filterKeys { it in targets }
     val semaphore = Semaphore(24)
-    val active = coroutineScope {
+    val tcpResponders = coroutineScope {
         targets.map { ip ->
             async {
                 semaphore.withPermit {
                     if (hasOpenTcpPort(ip)) ip else null
                 }
             }
-        }.awaitAll().filterNotNull()
+        }.awaitAll().filterNotNull().toSet()
     }
-    // A successful TCP connection alone is not proof of a distinct device:
-    // routers, proxies, security appliances, and network services can answer
-    // across large address ranges. Probe first to refresh neighbor discovery,
-    // then count only addresses with a complete, non-zero hardware MAC.
+
+    // Android may hide neighbour/ARP details. Keep TCP responders visible,
+    // but mark them unverified unless a complete, non-zero MAC is available.
     val verifiedArp = readCompleteArpTable().filterKeys { it in targets }
-    verifiedArp.map { (ip, mac) ->
-        DiscoveredDevice(ip, mac, null, true)
+    val observedIps = tcpResponders + verifiedArp.keys
+    observedIps.map { ip ->
+        DiscoveredDevice(ip, verifiedArp[ip], null, true)
     }.sortedBy { ipv4ToLong(it.ipAddress) ?: 0L }
 }
 
@@ -109,28 +108,32 @@ class KnownDeviceRegistry(context: Context) {
     private val prefs = context.getSharedPreferences("known_network_devices", Context.MODE_PRIVATE)
 
     fun classifyAndRemember(devices: List<DiscoveredDevice>): List<DiscoveredDevice> {
-        // An empty or failed scan is not a trustworthy first baseline. In particular,
-        // do not let a temporary Wi-Fi interruption make every device look new later.
         if (devices.isEmpty()) return emptyList()
 
         val validDevices = devices.filter { device ->
             device.macAddress?.matches(Regex("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) == true &&
                 device.macAddress != "00:00:00:00:00:00"
         }.distinctBy { it.macAddress!!.lowercase() }
-
-        if (validDevices.isEmpty()) return emptyList()
+        val unverifiedDevices = devices.filter { it.macAddress.isNullOrBlank() }
+            .distinctBy { it.ipAddress }
 
         val known = prefs.getStringSet("known_keys", emptySet()).orEmpty().toMutableSet()
         val hadBaseline = prefs.getBoolean("baseline_created", false)
-        val classified = validDevices.map { device ->
+        val classifiedVerified = validDevices.map { device ->
             val key = device.macAddress!!.lowercase()
             val isNew = hadBaseline && key !in known
             known.add(key)
             device.copy(isNew = isNew)
         }
-        // Commit the baseline only after at least one real MAC-identified device
-        // has been observed. The first valid scan seeds the list without alerts.
-        prefs.edit().putStringSet("known_keys", known).putBoolean("baseline_created", true).apply()
+        val classifiedUnverified = unverifiedDevices.map { it.copy(isNew = false) }
+        val classified = (classifiedVerified + classifiedUnverified)
+            .distinctBy { it.macAddress?.lowercase() ?: it.ipAddress }
+
+        // Only MAC-identified devices enter the known-device baseline.
+        // TCP-only observations are visible but can never trigger new-device alerts.
+        if (validDevices.isNotEmpty()) {
+            prefs.edit().putStringSet("known_keys", known).putBoolean("baseline_created", true).apply()
+        }
         return classified
     }
 }
