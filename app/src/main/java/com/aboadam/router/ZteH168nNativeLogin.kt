@@ -109,11 +109,15 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             target.protocol != origin.protocol || (target.protocol != "http" && target.protocol != "https")) {
             return@withContext "رفضنا نموذج الدخول لأنه لا يطابق عنوان الراوتر المحلي الأصلي."
         }
+        val cookiesBeforeLogin = cookies.toMap()
         val response = request("POST", target.toString(), body)
         val html = response.second
         val stillLogin = parseLoginForm(html, true) != null
-        val hasSessionCookie = cookies.keys.any { it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true) }
-        authenticated = response.first in 200..299 && !stillLogin && hasSessionCookie
+        val hasRotatedSessionCookie = cookies.any { (name, value) ->
+            (name.contains("session", true) || name.contains("sid", true) || name.contains("stok", true)) &&
+                cookiesBeforeLogin[name] != value
+        }
+        authenticated = response.first in 200..299 && !stillLogin && hasRotatedSessionCookie
         visibleClientRows = if (authenticated) parseVisibleClientRows(html) else emptyList()
         if (authenticated) "تم قبول الدخول مبدئيًا. عُرضت فقط صفوف الأجهزة التي أمكن قراءتها من الصفحة الحالية."
         else "لم نتمكن من إثبات نجاح الدخول. قد يتطلب هذا الـFirmware رمزًا أو JavaScript أو تحققًا إضافيًا."
@@ -121,7 +125,7 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
 
     fun isAuthenticated(): Boolean = authenticated
 
-    private fun request(method: String, rawUrl: String, postBody: String? = null): Pair<Int, String> {
+    private fun request(method: String, rawUrl: String, postBody: String? = null, redirectCount: Int = 0): Pair<Int, String> {
         val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 3500
@@ -137,12 +141,22 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
         }
         try {
             if (postBody != null) connection.outputStream.use { it.write(postBody.toByteArray(StandardCharsets.UTF_8)) }
-            connection.responseCode
+            val code = connection.responseCode
             connection.headerFields["Set-Cookie"].orEmpty().forEach { header ->
                 val pair = header.substringBefore(";").split("=", limit = 2)
                 if (pair.size == 2 && pair[0].isNotBlank()) cookies[pair[0]] = pair[1]
             }
-            val code = connection.responseCode
+            val location = connection.getHeaderField("Location")
+            if (code in 300..399 && !location.isNullOrBlank()) {
+                if (redirectCount >= 3) return code to ""
+                val origin = URL(baseUrl)
+                val next = URL(URL(rawUrl), location)
+                if (next.protocol != origin.protocol || next.host != origin.host || next.port != origin.port) {
+                    return code to ""
+                }
+                // Never replay POST credentials after a redirect. Follow only with a clean GET.
+                return request("GET", next.toString(), null, redirectCount + 1)
+            }
             val stream = if (code >= 400) connection.errorStream else connection.inputStream
             val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText().take(160_000) }.orEmpty()
             return code to text
