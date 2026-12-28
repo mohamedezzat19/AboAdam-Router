@@ -1,0 +1,218 @@
+package com.aboadam.router
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
+private data class LoginForm(
+    val action: String,
+    val method: String,
+    val usernameField: String?,
+    val passwordField: String,
+    val hiddenFields: Map<String, String>,
+    val exactH168n: Boolean
+)
+
+/**
+ * Native, same-origin login experiment for the exact ZTE H168N page discovered at runtime.
+ * It does not assume a vendor CGI path or a fixed token name. Unsupported/JS-only forms fail closed.
+ */
+private class ZteH168nNativeSession(private val gateway: String) {
+    private val cookies = linkedMapOf<String, String>()
+    private var form: LoginForm? = null
+    private var authenticated = false
+
+    suspend fun inspect(): String = withContext(Dispatchers.IO) {
+        val page = request("GET", "http://$gateway/")
+        val html = page.second
+        val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1).orEmpty()
+        val exact = Regex("(?i)\\bZXHN\\s*H168N\\b").containsMatchIn(html) &&
+            Regex("(?i)\\bZTE\\b").containsMatchIn(html + " " + title)
+        val parsed = parseLoginForm(html, exact)
+        form = parsed
+        when {
+            !exact -> "لم يتم تأكيد ZTE ZXHN H168N من صفحة الراوتر؛ لن نرسل بيانات الدخول."
+            parsed == null -> "تم تأكيد الموديل، لكن نموذج الدخول غير قابل للاكتشاف تلقائيًا أو يعتمد على JavaScript."
+            parsed.usernameField == null -> "تم اكتشاف نموذج يطلب كلمة مرور فقط."
+            else -> "تم اكتشاف نموذج يطلب اسم المستخدم وكلمة المرور."
+        }
+    }
+
+    suspend fun login(username: String, password: CharArray): String = withContext(Dispatchers.IO) {
+        val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
+        if (!detected.exactH168n) return@withContext "الموديل غير مؤكد؛ تم إيقاف تسجيل الدخول."
+        if (detected.usernameField != null && username.isBlank()) return@withContext "اكتب اسم المستخدم."
+        if (password.isEmpty()) return@withContext "اكتب كلمة المرور."
+
+        val values = LinkedHashMap(detected.hiddenFields)
+        detected.usernameField?.let { values[it] = username }
+        values[detected.passwordField] = String(password)
+        val body = values.entries.joinToString("&") {
+            URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8")
+        }
+        val target = URL(URL("http://$gateway/"), detected.action)
+        if (target.host != gateway || (target.protocol != "http" && target.protocol != "https")) {
+            return@withContext "رفضنا نموذج الدخول لأنه يحاول إرسال البيانات إلى عنوان مختلف."
+        }
+        val response = request(detected.method, target.toString(), body)
+        val html = response.second
+        val stillLogin = parseLoginForm(html, true) != null
+        val hasSessionCookie = cookies.keys.any { it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true) }
+        authenticated = response.first in 200..299 && !stillLogin && hasSessionCookie
+        if (authenticated) "تم قبول الدخول مبدئيًا. لم تُفعّل أوامر التحكم قبل التحقق من واجهة هذا الـFirmware."
+        else "لم نتمكن من إثبات نجاح الدخول. قد يتطلب هذا الـFirmware رمزًا أو JavaScript أو تحققًا إضافيًا."
+    }
+
+    fun isAuthenticated(): Boolean = authenticated
+
+    private fun request(method: String, rawUrl: String, postBody: String? = null): Pair<Int, String> {
+        val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = 3500
+            readTimeout = 4500
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "AboAdamRouter/1.0")
+            setRequestProperty("Accept", "text/html,application/xhtml+xml,*/*")
+            if (cookies.isNotEmpty()) setRequestProperty("Cookie", cookies.entries.joinToString("; ") { it.key + "=" + it.value })
+            if (postBody != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            }
+        }
+        try {
+            if (postBody != null) connection.outputStream.use { it.write(postBody.toByteArray(StandardCharsets.UTF_8)) }
+            connection.responseCode
+            connection.headerFields["Set-Cookie"].orEmpty().forEach { header ->
+                val pair = header.substringBefore(";").split("=", limit = 2)
+                if (pair.size == 2 && pair[0].isNotBlank()) cookies[pair[0]] = pair[1]
+            }
+            val code = connection.responseCode
+            val stream = if (code >= 400) connection.errorStream else connection.inputStream
+            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText().take(160_000) }.orEmpty()
+            return code to text
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun parseLoginForm(html: String, exact: Boolean): LoginForm? {
+        val forms = Regex("(?is)<form\\b([^>]*)>(.*?)</form>").findAll(html)
+        for (match in forms) {
+            val attrs = match.groupValues[1]
+            val contents = match.groupValues[2]
+            val inputs = Regex("(?is)<input\\b([^>]*)>").findAll(contents).map { it.groupValues[1] }.toList()
+            fun attr(raw: String, name: String): String? =
+                Regex("(?is)\\b$name\\s*=\\s*['\"]([^'\"]*)['\"]").find(raw)?.groupValues?.get(1)
+            val password = inputs.firstOrNull { attr(it, "type").equals("password", true) } ?: continue
+            val passwordName = attr(password, "name")?.takeIf { it.isNotBlank() } ?: continue
+            val username = inputs.firstOrNull {
+                val type = attr(it, "type").orEmpty().lowercase()
+                val name = attr(it, "name").orEmpty().lowercase()
+                (type == "text" || type == "email") && (name.contains("user") || name.contains("login") || name.contains("account"))
+            }?.let { attr(it, "name")?.takeIf(String::isNotBlank) }
+            val hidden = linkedMapOf<String, String>()
+            inputs.forEach { input ->
+                if (attr(input, "type").equals("hidden", true)) {
+                    val name = attr(input, "name")
+                    if (!name.isNullOrBlank()) hidden[name] = attr(input, "value").orEmpty()
+                }
+            }
+            return LoginForm(
+                action = attr(attrs, "action") ?: "/",
+                method = (attr(attrs, "method") ?: "POST").uppercase(),
+                usernameField = username,
+                passwordField = passwordName,
+                hiddenFields = hidden,
+                exactH168n = exact
+            )
+        }
+        return null
+    }
+}
+
+@Composable
+fun ZteH168nNativeLoginCard(gateway: String) {
+    val session = remember(gateway) { ZteH168nNativeSession(gateway) }
+    val scope = rememberCoroutineScope()
+    var username by remember(gateway) { mutableStateOf("") }
+    var password by remember(gateway) { mutableStateOf("") }
+    var status by remember(gateway) { mutableStateOf("جارٍ فحص صفحة الراوتر لاكتشاف نموذج الدخول...") }
+    var usernameRequired by remember(gateway) { mutableStateOf(true) }
+    var busy by remember(gateway) { mutableStateOf(false) }
+    var inspected by remember(gateway) { mutableStateOf(false) }
+
+    LaunchedEffect(gateway) {
+        busy = true
+        status = runCatching { session.inspect() }.getOrElse { "تعذر قراءة صفحة الراوتر: ${it.javaClass.simpleName}" }
+        usernameRequired = !status.contains("كلمة مرور فقط")
+        inspected = true
+        busy = false
+    }
+
+    Card(colors = CardDefaults.cardColors(containerColor = Color(0xE0182942)), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("دخول أصلي إلى ZTE ZXHN H168N", color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text("البوابة: $gateway", color = Color(0xFF9BAEC4))
+            Text(status, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall)
+            if (usernameRequired) {
+                OutlinedTextField(
+                    value = username, onValueChange = { username = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("اسم المستخدم") }, singleLine = true
+                )
+            }
+            OutlinedTextField(
+                value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("كلمة المرور") }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation()
+            )
+            Button(
+                onClick = {
+                    busy = true
+                    scope.launch {
+                        val secret = password.toCharArray()
+                        status = runCatching { session.login(username, secret) }
+                            .getOrElse { "فشل الاتصال أو قراءة رد الراوتر: ${it.javaClass.simpleName}" }
+                        secret.fill('\\u0000')
+                        password = ""
+                        busy = false
+                    }
+                },
+                enabled = inspected && !busy && password.isNotEmpty() && (!usernameRequired || username.isNotBlank()),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (busy) CircularProgressIndicator()
+                else Text("تسجيل الدخول")
+            }
+            Text(
+                if (session.isAuthenticated()) "الجلسة مقبولة مبدئيًا داخل ذاكرة التطبيق فقط؛ التحكم غير مفعل حتى اعتماد طلبات هذا الـFirmware."
+                else "لا تُحفظ كلمة المرور أو الجلسة. الاتصال المحلي عبر HTTP غير مشفر؛ استخدم شبكة موثوقة.",
+                color = Color(0xFF9BAEC4), style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
