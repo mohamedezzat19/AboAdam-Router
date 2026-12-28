@@ -68,9 +68,10 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
         val pageText = title + " " + html
         val exact = Regex("(?i)\\bZXHN\\s*H168N\\b").containsMatchIn(pageText) &&
             Regex("(?i)\\bZTE\\b").containsMatchIn(pageText)
-        firmwareHint = Regex("(?i)(?:firmware|software|sw\\s*version|software\\s*version)\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{3,40})")
+        firmwareHint = Regex("(?i)(?:firmware(?:\\s+version)?|software(?:\\s+version)?|sw\\s*version)\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{3,40})")
             .find(pageText)?.groupValues?.get(1)
-        hardwareHint = Regex("(?i)(?:hardware|hw)\\s*version\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{1,24})")
+            ?: Regex("(?i)\\bV\\d+(?:\\.\\d+){1,4}(?:_[A-Z0-9]+)+\\b").find(pageText)?.value
+        hardwareHint = Regex("(?i)(?:hardware|hw)(?:\\s+version)?\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{1,24})")
             .find(pageText)?.groupValues?.get(1)
         val parsed = parseLoginForm(html, exact)
         form = parsed
