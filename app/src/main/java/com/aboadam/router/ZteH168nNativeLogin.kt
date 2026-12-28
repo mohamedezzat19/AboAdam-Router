@@ -197,7 +197,7 @@ fun ZteH168nNativeLoginCard(gateway: String) {
                         val secret = password.toCharArray()
                         status = runCatching { session.login(username, secret) }
                             .getOrElse { "فشل الاتصال أو قراءة رد الراوتر: ${it.javaClass.simpleName}" }
-                        secret.fill('\\u0000')
+                        secret.fill(0.toChar())
                         password = ""
                         busy = false
                     }
