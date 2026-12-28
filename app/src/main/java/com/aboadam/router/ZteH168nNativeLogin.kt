@@ -155,9 +155,17 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             }
             val hidden = linkedMapOf<String, String>()
             inputs.forEach { input ->
-                if (attr(input, "type").equals("hidden", true)) {
+                val type = attr(input, "type").orEmpty().lowercase()
+                if (type == "hidden" || type == "submit") {
                     val name = attr(input, "name")
                     if (!name.isNullOrBlank()) hidden[name] = attr(input, "value").orEmpty()
+                }
+            }
+            Regex("(?is)<button\\b([^>]*)>(.*?)</button>").findAll(contents).forEach { button ->
+                val name = attr(button.groupValues[1], "name")
+                if (!name.isNullOrBlank()) {
+                    val value = attr(button.groupValues[1], "value") ?: button.groupValues[2].replace(Regex("<[^>]+>"), "").trim()
+                    hidden[name] = value
                 }
             }
             return LoginForm(
