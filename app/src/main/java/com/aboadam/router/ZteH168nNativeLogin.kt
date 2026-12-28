@@ -3,6 +3,7 @@ package com.aboadam.router
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -203,7 +204,7 @@ fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
     }
 
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xE0182942)), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("دخول أصلي إلى ZTE ZXHN H168N", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text("البوابة: $gateway", color = Color(0xFF9BAEC4))
             Text(status, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall)
