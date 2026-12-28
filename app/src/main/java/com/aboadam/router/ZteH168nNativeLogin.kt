@@ -51,6 +51,11 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
     private var firmwareHint: String? = null
     private var hardwareHint: String? = null
 
+    fun securityNotice(): String? = when (firmwareHint?.uppercase()) {
+        "V3.5.0_EG1T5_TE" -> "تنبيه أمني: نشرة ZTE تذكر هذا الإصدار ضمن الإصدارات المتأثرة بمشكلة CSRF. لا نفعّل أوامر تغيير الإعدادات قبل التأكد من تحديث آمن من مزود الخدمة."
+        else -> null
+    }
+
     fun detectedVersions(): String = listOfNotNull(
         firmwareHint?.let { "Firmware: $it" },
         hardwareHint?.let { "Hardware: $it" }
@@ -220,6 +225,7 @@ fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
             Text("دخول أصلي إلى ZTE ZXHN H168N", color = Color.White, style = MaterialTheme.typography.titleMedium)
             Text("البوابة: $gateway", color = Color(0xFF9BAEC4))
             session.detectedVersions().takeIf { it.isNotBlank() }?.let { Text("$it • قراءة أولية من الصفحة", color = Color(0xFF9BAEC4), style = MaterialTheme.typography.labelSmall) }
+            session.securityNotice()?.let { Text(it, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall) }
             Text(status, color = Color(0xFFFFBD59), style = MaterialTheme.typography.bodySmall)
             if (usernameRequired) {
                 OutlinedTextField(
