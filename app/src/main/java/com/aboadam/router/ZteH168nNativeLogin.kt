@@ -109,15 +109,15 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             target.protocol != origin.protocol || (target.protocol != "http" && target.protocol != "https")) {
             return@withContext "رفضنا نموذج الدخول لأنه لا يطابق عنوان الراوتر المحلي الأصلي."
         }
-        val cookiesBeforeLogin = cookies.toMap()
         val response = request("POST", target.toString(), body)
         val html = response.second
         val stillLogin = parseLoginForm(html, true) != null
-        val hasRotatedSessionCookie = cookies.any { (name, value) ->
-            (name.contains("session", true) || name.contains("sid", true) || name.contains("stok", true)) &&
-                cookiesBeforeLogin[name] != value
+        val hasSessionCookie = cookies.keys.any {
+            it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true)
         }
-        authenticated = response.first in 200..299 && !stillLogin && hasRotatedSessionCookie
+        val dashboardMarkers = listOf("logout", "log out", "wlan devices", "lan devices", "device list", "device information", "internet status")
+        val looksLikeDashboard = dashboardMarkers.any { html.contains(it, ignoreCase = true) }
+        authenticated = response.first in 200..299 && !stillLogin && hasSessionCookie && looksLikeDashboard
         visibleClientRows = if (authenticated) parseVisibleClientRows(html) else emptyList()
         if (authenticated) "تم قبول الدخول مبدئيًا. عُرضت فقط صفوف الأجهزة التي أمكن قراءتها من الصفحة الحالية."
         else "لم نتمكن من إثبات نجاح الدخول. قد يتطلب هذا الـFirmware رمزًا أو JavaScript أو تحققًا إضافيًا."
