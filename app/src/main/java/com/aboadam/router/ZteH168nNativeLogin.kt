@@ -35,6 +35,7 @@ private data class LoginForm(
     val usernameField: String?,
     val passwordField: String,
     val hiddenFields: Map<String, String>,
+    val hasChallenge: Boolean,
     val exactH168n: Boolean
 )
 
@@ -58,6 +59,7 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
         when {
             !exact -> "لم يتم تأكيد ZTE ZXHN H168N من صفحة الراوتر؛ لن نرسل بيانات الدخول."
             parsed == null -> "تم تأكيد الموديل، لكن نموذج الدخول غير قابل للاكتشاف تلقائيًا أو يعتمد على JavaScript."
+            parsed.hasChallenge -> "نموذج الدخول يحتوي على تحقق إضافي أو CAPTCHA؛ أوقفنا الإرسال حتى ندعم التحقق بشكل صحيح."
             parsed.usernameField == null -> "تم اكتشاف نموذج يطلب كلمة مرور فقط."
             else -> "تم اكتشاف نموذج يطلب اسم المستخدم وكلمة المرور."
         }
@@ -66,6 +68,7 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
     suspend fun login(username: String, password: CharArray): String = withContext(Dispatchers.IO) {
         val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
         if (!detected.exactH168n) return@withContext "الموديل غير مؤكد؛ تم إيقاف تسجيل الدخول."
+        if (detected.hasChallenge) return@withContext "نموذج الدخول يتطلب تحققًا إضافيًا غير مدعوم بعد؛ لم نرسل كلمة المرور."
         if (detected.usernameField != null && username.isBlank()) return@withContext "اكتب اسم المستخدم."
         if (password.isEmpty()) return@withContext "اكتب كلمة المرور."
 
@@ -140,6 +143,10 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
                 val name = attr(it, "name").orEmpty().lowercase()
                 (type == "text" || type == "email") && (name.contains("user") || name.contains("login") || name.contains("account"))
             }?.let { attr(it, "name")?.takeIf(String::isNotBlank) }
+            val hasChallenge = inputs.any { input ->
+                val name = attr(input, "name").orEmpty().lowercase()
+                name.contains("captcha") || name.contains("validate") || name.contains("verify") || name.contains("checkcode")
+            }
             val hidden = linkedMapOf<String, String>()
             inputs.forEach { input ->
                 if (attr(input, "type").equals("hidden", true)) {
@@ -153,6 +160,7 @@ private class ZteH168nNativeSession(private val gateway: String, private val bas
                 usernameField = username,
                 passwordField = passwordName,
                 hiddenFields = hidden,
+                hasChallenge = hasChallenge,
                 exactH168n = exact
             )
         }
