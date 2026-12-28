@@ -277,28 +277,11 @@ private fun RouterHome(context: Context) {
                             Text("ملاحظة: اسم الشركة تقديري حسب بصمة صفحة الإدارة، والموديل الدقيق لا يُعلن إلا بعد قراءته من واجهة موثوقة.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         item {
-                            val adminUrl = scan?.adminUrl.orEmpty()
                             val gateway = scan?.gateway.orEmpty()
-                            Button(
-                                onClick = {
-                                    context.startActivity(
-                                        android.content.Intent(context, RouterAdminActivity::class.java)
-                                            .putExtra(RouterAdminActivity.EXTRA_URL, adminUrl)
-                                            .putExtra(RouterAdminActivity.EXTRA_GATEWAY, gateway)
-                                    )
-                                },
-                                enabled = adminUrl.isNotBlank() && gateway.isNotBlank(),
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("الدخول لإدارة الراوتر من داخل التطبيق") }
-                            Text(
-                                "سجّل الدخول في صفحة الراوتر الأصلية. التطبيق لا يقرأ كلمة المرور ولا يحفظها. أدوات التحكم الآلي ستظهر فقط بعد اعتماد تكامل حقيقي لهذا الموديل والفيرموير.",
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        item {
-                            scan?.adminUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                                OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) { Text("فتح صفحة الإدارة في المتصفح الخارجي") }
+                            if (gateway.isNotBlank()) {
+                                ZteH168nNativeLoginCard(gateway)
+                            } else {
+                                InfoCard("تسجيل الدخول", "اكتشف بوابة الراوتر أولًا")
                             }
                         }
                     }
