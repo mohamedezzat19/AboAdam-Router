@@ -158,7 +158,16 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
                 return request("GET", next.toString(), null, redirectCount + 1)
             }
             val stream = if (code >= 400) connection.errorStream else connection.inputStream
-            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText().take(160_000) }.orEmpty()
+            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { reader ->
+                val output = StringBuilder()
+                val buffer = CharArray(8192)
+                while (output.length < 160_000) {
+                    val count = reader.read(buffer, 0, minOf(buffer.size, 160_000 - output.length))
+                    if (count <= 0) break
+                    output.append(buffer, 0, count)
+                }
+                output.toString()
+            }.orEmpty()
             return code to text
         } finally {
             connection.disconnect()
@@ -223,7 +232,8 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
             val hasChallenge = inputs.any { input ->
                 val name = attr(input, "name").orEmpty().lowercase()
                 name.contains("captcha") || name.contains("validate") || name.contains("verify") || name.contains("checkcode")
-            }
+            } || Regex("(?i)captcha|verify[_ -]?code|check[_ -]?code|validation code|verification code")
+                .containsMatchIn(contents)
             val hidden = linkedMapOf<String, String>()
             inputs.forEach { input ->
                 val type = attr(input, "type").orEmpty().lowercase()
