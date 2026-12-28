@@ -62,3 +62,14 @@ Authenticated router client tables are more reliable than phone-side subnet prob
 GitHub Actions builds the Android app on pushes to `main`.
 
 Package: `com.aboadam.router`
+
+
+## Release 1.0.24 — automatic discovery and in-app router login
+
+- Start a gateway/device discovery pass automatically when the home screen opens.
+- Add an in-app WebView for the router's own local administration page.
+- Authentication remains on the router's original login page; the app does not collect, log, or persist the admin password.
+- Restrict the embedded admin browser to the detected gateway host and local addresses.
+- Block external navigation, file/content access, third-party cookies, mixed content, and SSL certificate bypass.
+- Keep the external-browser option available as a fallback.
+- Per-device speed limits, quotas, blocking, schedules, traffic counters, and guest Wi-Fi remain unavailable until an exact model/firmware adapter is verified.
