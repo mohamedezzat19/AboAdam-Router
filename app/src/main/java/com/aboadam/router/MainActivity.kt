@@ -176,7 +176,7 @@ private fun RouterHome(context: Context) {
                                     Text("حالة الشبكة", color = Color(0xFFB6D9F5))
                                     Text(if (scan == null) "بانتظار الفحص" else "تم اكتشاف الراوتر", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        SummaryTile("عناوين مستجيبة", devices.size.toString(), Modifier.weight(1f))
+                                        SummaryTile("أجهزة مرصودة", devices.size.toString(), Modifier.weight(1f))
                                         SummaryTile("البوابة", scan?.gateway ?: "—", Modifier.weight(1f))
                                     }
                                     Text(message, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -198,13 +198,13 @@ private fun RouterHome(context: Context) {
                     1 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
                         item {
                             Text("الأجهزة على الشبكة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                            Text("الأجهزة التي أمكن التحقق من عنوان MAC الخاص بها.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                            Text("نعرض الأجهزة المستجيبة، ونوضح إن كان عنوان MAC متاحًا لتأكيد الهوية.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         item {
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        Text("أجهزة مؤكدة مبدئيًا", color = Muted)
+                                        Text("أجهزة مرصودة على الشبكة", color = Muted)
                                         Text(devices.size.toString(), color = Accent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedTextField(value = deviceQuery, onValueChange = { deviceQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("بحث بالاسم أو IP أو MAC") },
@@ -324,6 +324,7 @@ private fun DeviceCard(device: DiscoveredDevice) {
             }
             Text("IP: " + device.ipAddress, color = Muted)
             Text("MAC: " + (device.macAddress ?: "غير متاح"), color = Muted)
+            if (device.macAddress.isNullOrBlank()) Text("هوية غير مؤكدة — استجاب عنوان IP لفحص خدمة، ولا يُستخدم لتنبيه جهاز جديد.", color = Amber, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
