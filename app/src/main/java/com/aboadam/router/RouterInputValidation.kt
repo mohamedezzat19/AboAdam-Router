@@ -39,7 +39,7 @@ object RouterInputValidation {
 
     fun isValidSpeedLimitKbps(downloadKbps: Long?, uploadKbps: Long?): Boolean {
         if (downloadKbps == null && uploadKbps == null) return false
-        return listOfNotNull(downloadKbps, uploadKbps).all { it in 1..10_000_000 }
+        return listOfNotNull(downloadKbps, uploadKbps).all { it in 1L..10_000_000L }
     }
 
     fun isValidAccessSchedule(days: Set<Int>, startMinute: Int, endMinute: Int): Boolean =
@@ -54,7 +54,7 @@ object RouterInputValidation {
             scheme in setOf("http", "https") &&
                 uri.rawUserInfo == null &&
                 uri.host == expectedGateway &&
-                uri.port in -1..65535 &&
+                (uri.port == -1 || uri.port in 1..65535) &&
                 uri.rawFragment == null
         } catch (_: Exception) {
             false
