@@ -45,7 +45,7 @@ private data class LoginForm(
  * Native, same-origin login experiment for the exact ZTE H168N page discovered at runtime.
  * It does not assume a vendor CGI path or a fixed token name. Unsupported/JS-only forms fail closed.
  */
-private class ZteH168nNativeSession(private val baseUrl: String) {
+private class ZteH168nNativeSession(private val baseUrl: String, private val expectedGateway: String) {
     private val cookies = linkedMapOf<String, String>()
     private var form: LoginForm? = null
     private var authenticated = false
@@ -92,7 +92,7 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
     }
 
     suspend fun login(username: String, password: CharArray): String = withContext(Dispatchers.IO) {
-        val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
+        if (!RouterInputValidation.isAllowedRouterUrl(baseUrl, expectedGateway)) return@withContext "عنوان إدارة الراوتر غير آمن؛ أوقفنا تسجيل الدخول."\n        val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
         if (!detected.exactH168n) return@withContext "الموديل غير مؤكد؛ تم إيقاف تسجيل الدخول."
         if (detected.hasChallenge) return@withContext "نموذج الدخول يتطلب تحققًا إضافيًا غير مدعوم بعد؛ لم نرسل كلمة المرور."
         if (detected.method != "POST") return@withContext "لن نرسل كلمة المرور عبر GET حتى لا تظهر في سجل العناوين أو السجلات."
@@ -280,7 +280,7 @@ private class ZteH168nNativeSession(private val baseUrl: String) {
 @Composable
 fun ZteH168nNativeLoginCard(gateway: String, adminUrl: String) {
     val baseUrl = remember(gateway, adminUrl) { adminUrl.takeIf { it.startsWith("http://") || it.startsWith("https://") } ?: "http://$gateway/" }
-    val session = remember(gateway, baseUrl) { ZteH168nNativeSession(baseUrl) }
+    val session = remember(gateway, baseUrl) { ZteH168nNativeSession(baseUrl, gateway) }
     val scope = rememberCoroutineScope()
     var username by remember(gateway, baseUrl) { mutableStateOf("") }
     var password by remember(gateway, baseUrl) { mutableStateOf("") }
