@@ -92,7 +92,8 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
     }
 
     suspend fun login(username: String, password: CharArray): String = withContext(Dispatchers.IO) {
-        if (!RouterInputValidation.isAllowedRouterUrl(baseUrl, expectedGateway)) return@withContext "عنوان إدارة الراوتر غير آمن؛ أوقفنا تسجيل الدخول."\n        val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
+        if (!RouterInputValidation.isAllowedRouterUrl(baseUrl, expectedGateway)) return@withContext "عنوان إدارة الراوتر غير آمن؛ أوقفنا تسجيل الدخول."
+        val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
         if (!detected.exactH168n) return@withContext "الموديل غير مؤكد؛ تم إيقاف تسجيل الدخول."
         if (detected.hasChallenge) return@withContext "نموذج الدخول يتطلب تحققًا إضافيًا غير مدعوم بعد؛ لم نرسل كلمة المرور."
         if (detected.method != "POST") return@withContext "لن نرسل كلمة المرور عبر GET حتى لا تظهر في سجل العناوين أو السجلات."
@@ -128,6 +129,8 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
     fun isAuthenticated(): Boolean = authenticated
 
     private fun request(method: String, rawUrl: String, postBody: String? = null, redirectCount: Int = 0): Pair<Int, String> {
+        // Validate every request, including the initial inspection and redirect target, before opening a socket.
+        if (!RouterInputValidation.isAllowedRouterUrl(rawUrl, expectedGateway)) return 0 to ""
         val connection = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 3500
@@ -184,10 +187,13 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
         rows.forEach { row ->
             val content = row.groupValues[1]
             val ips = ipPattern.findAll(content).map { it.value }.filter { ip ->
-                val octets = ip.split(".").mapNotNull(String::toIntOrNull)
-                octets.size == 4 && octets.all { it in 0..255 } && octets[0] !in setOf(0, 127, 224, 255)
+                RouterInputValidation.isIpv4Address(ip) &&
+                    ip.substringBefore(".").toIntOrNull()?.let { it !in setOf(0, 127, 224, 255) } == true
             }.distinct().toList()
-            val macs = macPattern.findAll(content).map { it.value.replace('-', ':').uppercase() }.distinct().toList()
+            val macs = macPattern.findAll(content)
+                .map { it.value.replace('-', ':').uppercase() }
+                .filter(RouterInputValidation::isValidUnicastMac)
+                .distinct().toList()
             if (ips.size == 1 && macs.size == 1) {
                 val firstOctet = macs[0].substringBefore(":").toIntOrNull(16) ?: return@forEach
                 if ((firstOctet and 1) != 0 || macs[0] == "00:00:00:00:00:00") return@forEach
