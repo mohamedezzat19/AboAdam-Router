@@ -13,7 +13,7 @@ object RouterInputValidation {
         return parts.all { part ->
             part.isNotEmpty() && part.length <= 3 &&
                 (part == "0" || !part.startsWith("0")) &&
-                part.all(Char::isDigit) && part.toIntOrNull()?.let { it in 0..255 } == true
+                part.all { it in '0'..'9' } && part.toIntOrNull()?.let { it in 0..255 } == true
         }
     }
 
@@ -55,7 +55,8 @@ object RouterInputValidation {
                 uri.rawUserInfo == null &&
                 uri.host == expectedGateway &&
                 (uri.port == -1 || uri.port in 1..65535) &&
-                uri.rawFragment == null
+                uri.rawFragment == null &&
+                uri.rawQuery == null
         } catch (_: Exception) {
             false
         }
