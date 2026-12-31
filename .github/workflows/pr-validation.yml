@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-pr-${{ github.event.pull_request.number }}
+  group: android-pr-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   compile:
