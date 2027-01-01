@@ -133,4 +133,26 @@ class RouterInputValidationTest {
     @Test fun acceptsDoubleSlashInsideLocalRouterPath() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1//status", "192.168.1.1"))
     @Test fun acceptsRouterUrlWithRootDotSegments() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1/../status", "192.168.1.1"))
 
+
+    @Test fun acceptsIpv4AllZeroAddressSyntax() = assertTrue(RouterInputValidation.isIpv4Address("0.0.0.0"))
+    @Test fun acceptsIpv4AllMaximumOctetsSyntax() = assertTrue(RouterInputValidation.isIpv4Address("255.255.255.255"))
+    @Test fun acceptsIpv4SingleDigitOctets() = assertTrue(RouterInputValidation.isIpv4Address("1.2.3.4"))
+    @Test fun acceptsIpv4ThreeDigitOctets() = assertTrue(RouterInputValidation.isIpv4Address("100.200.250.255"))
+    @Test fun rejectsIpv4EmptyFirstOctet() = assertFalse(RouterInputValidation.isIpv4Address(".168.1.1"))
+    @Test fun rejectsIpv4EmptyMiddleOctet() = assertFalse(RouterInputValidation.isIpv4Address("192..1.1"))
+    @Test fun rejectsIpv4EmptyLastOctet() = assertFalse(RouterInputValidation.isIpv4Address("192.168.1."))
+    @Test fun rejectsIpv4WhitespacePrefix() = assertFalse(RouterInputValidation.isIpv4Address(" 192.168.1.1"))
+    @Test fun rejectsIpv4WhitespaceSuffix() = assertFalse(RouterInputValidation.isIpv4Address("192.168.1.1 "))
+    @Test fun rejectsIpv4EmbeddedWhitespace() = assertFalse(RouterInputValidation.isIpv4Address("192.168. 1.1"))
+    @Test fun rejectsIpv4PlusPrefixedOctet() = assertFalse(RouterInputValidation.isIpv4Address("192.168.+1.1"))
+    @Test fun rejectsIpv4MinusPrefixedOctet() = assertFalse(RouterInputValidation.isIpv4Address("192.168.-1.1"))
+    @Test fun rejectsIpv4HexadecimalOctet() = assertFalse(RouterInputValidation.isIpv4Address("192.168.0x1.1"))
+    @Test fun rejectsIpv4OctalLikeLeadingZero() = assertFalse(RouterInputValidation.isIpv4Address("192.168.001.1"))
+    @Test fun rejectsIpv4TooManyOctets() = assertFalse(RouterInputValidation.isIpv4Address("192.168.1.1.1"))
+    @Test fun rejectsIpv4SlashSuffix() = assertFalse(RouterInputValidation.isIpv4Address("192.168.1.1/24"))
+    @Test fun rejectsIpv4PortSuffix() = assertFalse(RouterInputValidation.isIpv4Address("192.168.1.1:80"))
+    @Test fun rejectsIpv4EmbeddedNul() = assertFalse(RouterInputValidation.isIpv4Address("192.168.1.\u00001"))
+    @Test fun rejectsIpv4ArabicDecimalSeparator() = assertFalse(RouterInputValidation.isIpv4Address("192٫168٫1٫1"))
+    @Test fun rejectsIpv4FullWidthDigits() = assertFalse(RouterInputValidation.isIpv4Address("１９２.１６８.１.１"))
+
 }
