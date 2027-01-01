@@ -177,4 +177,26 @@ class RouterInputValidationTest {
     @Test fun rejectsClientIpv4MissingOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("192.168.1"))
     @Test fun rejectsClientIpv4LeadingZeroOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("192.168.001.2"))
 
+
+    @Test fun acceptsLocallyAdministeredUnicastMac() = assertTrue(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55"))
+    @Test fun acceptsLocallyAdministeredMacWithSixthBitSet() = assertTrue(RouterInputValidation.isValidUnicastMac("06:11:22:33:44:55"))
+    @Test fun acceptsLocallyAdministeredMacWithFourthBitSet() = assertTrue(RouterInputValidation.isValidUnicastMac("0A:11:22:33:44:55"))
+    @Test fun acceptsLocallyAdministeredMacHyphenated() = assertTrue(RouterInputValidation.isValidUnicastMac("0E-11-22-33-44-55"))
+    @Test fun acceptsLowercaseUnicastMac() = assertTrue(RouterInputValidation.isValidUnicastMac("02:aa:bb:cc:dd:ee"))
+    @Test fun acceptsUppercaseUnicastMac() = assertTrue(RouterInputValidation.isValidUnicastMac("02:AA:BB:CC:DD:EE"))
+    @Test fun acceptsMixedHexCaseUnicastMac() = assertTrue(RouterInputValidation.isValidUnicastMac("02:aA:Bb:cC:Dd:eE"))
+    @Test fun rejectsGroupAddressStartingWith33() = assertFalse(RouterInputValidation.isValidUnicastMac("33:33:00:00:00:01"))
+    @Test fun rejectsGroupAddressStartingWith01() = assertFalse(RouterInputValidation.isValidUnicastMac("01:80:C2:00:00:00"))
+    @Test fun rejectsGroupAddressStartingWith05() = assertFalse(RouterInputValidation.isValidUnicastMac("05:00:00:00:00:01"))
+    @Test fun rejectsOddFirstOctetSeven() = assertFalse(RouterInputValidation.isValidUnicastMac("07:11:22:33:44:55"))
+    @Test fun rejectsOddFirstOctetNine() = assertFalse(RouterInputValidation.isValidUnicastMac("09:11:22:33:44:55"))
+    @Test fun rejectsOddFirstOctetFf() = assertFalse(RouterInputValidation.isValidUnicastMac("FF:11:22:33:44:55"))
+    @Test fun rejectsMacWithLeadingSpace() = assertFalse(RouterInputValidation.isValidUnicastMac(" 02:11:22:33:44:55"))
+    @Test fun rejectsMacWithTrailingSpace() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55 "))
+    @Test fun rejectsMacWithNewline() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:5\n"))
+    @Test fun rejectsMacWithUnicodeHexLookalike() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:5Ｇ"))
+    @Test fun rejectsMacWithSevenOctets() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55:66"))
+    @Test fun rejectsMacWithFiveOctets() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44"))
+    @Test fun rejectsMacWithEmptyOctet() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33::55"))
+
 }
