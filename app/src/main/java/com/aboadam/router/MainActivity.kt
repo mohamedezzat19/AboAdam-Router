@@ -52,14 +52,14 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 
-private val Navy = Color(0xFF0B1220)
-private val Panel = Color(0xE0182942)
-private val Accent = Color(0xFF43C7F5)
-private val Mint = Color(0xFF35D6B0)
-private val Violet = Color(0xFF9B8CFF)
-private val Amber = Color(0xFFFFBD59)
-private val Rose = Color(0xFFFF7597)
-private val Muted = Color(0xFF9BAEC4)
+private val Navy = Color(0xFF0D1724)
+private val Panel = Color(0xE01B2A3D)
+private val Accent = Color(0xFF8DBBD5)
+private val Mint = Color(0xFF8FC9B7)
+private val Violet = Color(0xFFAAA4D0)
+private val Amber = Color(0xFFD9B982)
+private val Rose = Color(0xFFD69EAA)
+private val Muted = Color(0xFFA9B8C9)
 
 data class RouterScan(
     val gateway: String,
@@ -144,7 +144,7 @@ private fun RouterHome(context: Context) {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Color.White,
                                 selectedTextColor = Color.White,
-                                indicatorColor = Color(0xFF24527A),
+                                indicatorColor = Color(0xFF304D68),
                                 unselectedIconColor = Muted,
                                 unselectedTextColor = Muted
                             )
@@ -315,7 +315,7 @@ private fun RouterHome(context: Context) {
 @Composable
 private fun SummaryTile(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.045f))), RoundedCornerShape(16.dp)).padding(12.dp)) {
-        Text(label, color = Color(0xFFB6C8DC), style = MaterialTheme.typography.labelSmall)
+        Text(label, color = Color(0xFFB7C5D4), style = MaterialTheme.typography.labelSmall)
         Text(value, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
@@ -356,7 +356,7 @@ private fun SkyBackdrop() {
     Canvas(Modifier.fillMaxSize()) {
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF07152E), Color(0xFF102B50), Color(0xFF080F25)),
+                colors = listOf(Color(0xFF0B192B), Color(0xFF172B42), Color(0xFF0D1728)),
                 startY = 0f,
                 endY = size.height
             )
@@ -374,7 +374,7 @@ private fun SkyBackdrop() {
         stars.forEachIndexed { index, point ->
             val radius = if (index % 5 == 0) 2.1f else if (index % 3 == 0) 1.45f else 0.9f
             drawCircle(
-                color = Color(0xFFEAF5FF).copy(alpha = if (index % 4 == 0) 0.95f else 0.62f),
+                color = Color(0xFFDCE9F2).copy(alpha = if (index % 4 == 0) 0.95f else 0.62f),
                 radius = radius,
                 center = Offset(size.width * point.first, size.height * point.second)
             )
@@ -382,7 +382,7 @@ private fun SkyBackdrop() {
         // Subtle distant sky glow near the horizon.
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF2E79B5).copy(alpha = 0.20f), Color.Transparent),
+                colors = listOf(Color(0xFF527C9A).copy(alpha = 0.20f), Color.Transparent),
                 center = Offset(size.width * 0.5f, size.height * 0.88f),
                 radius = size.width * 0.72f
             ),
