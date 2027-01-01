@@ -155,4 +155,26 @@ class RouterInputValidationTest {
     @Test fun rejectsIpv4ArabicDecimalSeparator() = assertFalse(RouterInputValidation.isIpv4Address("192٫168٫1٫1"))
     @Test fun rejectsIpv4FullWidthDigits() = assertFalse(RouterInputValidation.isIpv4Address("１９２.１６８.１.１"))
 
+
+    @Test fun acceptsClientIpv4FirstOctetOne() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("1.2.3.4"))
+    @Test fun acceptsClientIpv4BeforeLoopbackRange() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("126.1.2.3"))
+    @Test fun acceptsClientIpv4AfterLoopbackRange() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("128.1.2.3"))
+    @Test fun acceptsClientIpv4LastUnicastFirstOctet() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("223.1.2.3"))
+    @Test fun acceptsClientIpv4PrivateTenRange() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("10.0.0.8"))
+    @Test fun acceptsClientIpv4Private172Range() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("172.31.255.254"))
+    @Test fun acceptsClientIpv4Private192Range() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("192.168.1.100"))
+    @Test fun acceptsClientIpv4LinkLocalRange() = assertTrue(RouterInputValidation.isValidRouterClientIpv4("169.254.1.2"))
+    @Test fun rejectsClientIpv4ZeroFirstOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("0.1.2.3"))
+    @Test fun rejectsClientIpv4LoopbackStart() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("127.0.0.1"))
+    @Test fun rejectsClientIpv4LoopbackEnd() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("127.255.255.254"))
+    @Test fun rejectsClientIpv4MulticastStart() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("224.0.0.1"))
+    @Test fun rejectsClientIpv4MulticastMiddle() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("239.1.2.3"))
+    @Test fun rejectsClientIpv4ReservedStart() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("240.0.0.1"))
+    @Test fun rejectsClientIpv4ReservedMiddle() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("250.1.2.3"))
+    @Test fun rejectsClientIpv4ReservedEnd() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("255.255.255.255"))
+    @Test fun rejectsClientIpv4MalformedOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("223.1.2.256"))
+    @Test fun rejectsClientIpv4Hostname() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("router.local"))
+    @Test fun rejectsClientIpv4MissingOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("192.168.1"))
+    @Test fun rejectsClientIpv4LeadingZeroOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("192.168.001.2"))
+
 }
