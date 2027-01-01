@@ -249,11 +249,17 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
                 val match = Regex("(?is)\\b$name\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(raw)
                 return match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
             }
-            val password = inputs.firstOrNull { attr(it, "type").equals("password", true) } ?: continue
+            fun isDisabled(raw: String): Boolean =
+                Regex("(?i)(?:^|\\s)disabled(?:\\s|=|$)").containsMatchIn(raw)
+            fun isReadOnly(raw: String): Boolean =
+                Regex("(?i)(?:^|\\s)readonly(?:\\s|=|$)").containsMatchIn(raw)
+            val password = inputs.firstOrNull {
+                !isDisabled(it) && !isReadOnly(it) && attr(it, "type").equals("password", true)
+            } ?: continue
             val passwordName = attr(password, "name")?.takeIf { it.isNotBlank() } ?: continue
             val visibleTextInputs = inputs.filter {
                 val type = attr(it, "type").orEmpty().lowercase()
-                type == "text" || type == "email"
+                !isDisabled(it) && !isReadOnly(it) && (type == "text" || type == "email")
             }
             val username = (visibleTextInputs.firstOrNull {
                 val name = attr(it, "name").orEmpty().lowercase()
@@ -271,13 +277,16 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
             val hidden = linkedMapOf<String, String>()
             inputs.forEach { input ->
                 val type = attr(input, "type").orEmpty().lowercase()
-                if (type == "hidden" || type == "submit") {
+                if (!isDisabled(input) && (type == "hidden" || type == "submit")) {
                     val name = attr(input, "name")
                     if (!name.isNullOrBlank()) hidden[name] = attr(input, "value").orEmpty()
                 }
             }
             Regex("(?is)<button\\b([^>]*)>(.*?)</button>").findAll(contents).forEach { button ->
-                val name = attr(button.groupValues[1], "name")
+                val buttonAttrs = button.groupValues[1]
+                val buttonType = attr(buttonAttrs, "type").orEmpty().lowercase()
+                if (isDisabled(buttonAttrs) || buttonType == "button" || buttonType == "reset") return@forEach
+                val name = attr(buttonAttrs, "name")
                 if (!name.isNullOrBlank()) {
                     val value = attr(button.groupValues[1], "value") ?: button.groupValues[2].replace(Regex("<[^>]+>"), "").trim()
                     hidden[name] = value
