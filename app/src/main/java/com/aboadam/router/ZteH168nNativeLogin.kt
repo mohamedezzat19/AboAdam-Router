@@ -66,6 +66,13 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
     ).joinToString(" • ")
 
     suspend fun inspect(): String = withContext(Dispatchers.IO) {
+        // A fresh inspection must never inherit an earlier authenticated state or stale clients.
+        authenticated = false
+        visibleClientRows = emptyList()
+        cookies.clear()
+        form = null
+        firmwareHint = null
+        hardwareHint = null
         val page = request("GET", baseUrl)
         val html = page.second
         val title = Regex("(?is)<title[^>]*>(.*?)</title>").find(html)?.groupValues?.get(1).orEmpty()
@@ -92,6 +99,9 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
     }
 
     suspend fun login(username: String, password: CharArray): String = withContext(Dispatchers.IO) {
+        // A failed retry must not leave a previous success or its device list visible.
+        authenticated = false
+        visibleClientRows = emptyList()
         if (!RouterInputValidation.isAllowedRouterUrl(baseUrl, expectedGateway)) return@withContext "عنوان إدارة الراوتر غير آمن؛ أوقفنا تسجيل الدخول."
         val detected = form ?: return@withContext "افحص صفحة الراوتر أولًا."
         if (!detected.exactH168n) return@withContext "الموديل غير مؤكد؛ تم إيقاف تسجيل الدخول."
@@ -101,6 +111,10 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
         if (password.isEmpty()) return@withContext "اكتب كلمة المرور."
 
         val values = LinkedHashMap(detected.hiddenFields)
+        // Never allow a malformed form to reuse the same parameter for two credentials.
+        if (detected.usernameField != null && detected.usernameField == detected.passwordField) {
+            return@withContext "نموذج الدخول غير صالح: حقلا اسم المستخدم وكلمة المرور متطابقان."
+        }
         detected.usernameField?.let { values[it] = username }
         values[detected.passwordField] = String(password)
         val body = values.entries.joinToString("&") {
