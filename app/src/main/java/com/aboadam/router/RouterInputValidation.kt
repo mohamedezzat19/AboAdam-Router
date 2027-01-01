@@ -26,6 +26,13 @@ object RouterInputValidation {
             (p[0] == 169 && p[1] == 254)
     }
 
+    /** Rejects non-unicast/reserved IPv4 ranges when extracting a LAN client row. */
+    fun isValidRouterClientIpv4(value: String): Boolean {
+        if (!isIpv4Address(value)) return false
+        val firstOctet = value.substringBefore(".").toIntOrNull() ?: return false
+        return firstOctet in 1..223 && firstOctet != 127
+    }
+
     fun isValidUnicastMac(value: String): Boolean {
         val colonFormat = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
         val hyphenFormat = Regex("(?i)(?:[0-9a-f]{2}-){5}[0-9a-f]{2}")
