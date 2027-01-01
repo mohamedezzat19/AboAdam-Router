@@ -200,10 +200,11 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
         val macPattern = Regex("(?i)(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])")
         rows.forEach { row ->
             val content = row.groupValues[1]
-            val ips = ipPattern.findAll(content).map { it.value }.filter { ip ->
-                RouterInputValidation.isIpv4Address(ip) &&
-                    ip.substringBefore(".").toIntOrNull()?.let { it !in setOf(0, 127, 224, 255) } == true
-            }.distinct().toList()
+            val ips = ipPattern.findAll(content)
+                .map { it.value }
+                .filter(RouterInputValidation::isValidRouterClientIpv4)
+                .distinct()
+                .toList()
             val macs = macPattern.findAll(content)
                 .map { it.value.replace('-', ':').uppercase() }
                 .filter(RouterInputValidation::isValidUnicastMac)
