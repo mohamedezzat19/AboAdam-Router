@@ -27,7 +27,9 @@ object RouterInputValidation {
     }
 
     fun isValidUnicastMac(value: String): Boolean {
-        if (!value.matches(Regex("(?i)(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}"))) return false
+        val colonFormat = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+        val hyphenFormat = Regex("(?i)(?:[0-9a-f]{2}-){5}[0-9a-f]{2}")
+        if (!colonFormat.matches(value) && !hyphenFormat.matches(value)) return false
         val normalized = value.replace('-', ':').uppercase()
         val octets = normalized.split(":")
         if (octets.all { it == "00" } || octets.all { it == "FF" }) return false
