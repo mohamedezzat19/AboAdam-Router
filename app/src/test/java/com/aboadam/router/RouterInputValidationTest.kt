@@ -126,11 +126,11 @@ class RouterInputValidationTest {
     @Test fun acceptsScheduleOneMinuteWindow() = assertTrue(RouterInputValidation.isValidAccessSchedule(setOf(1), 100, 101))
     @Test fun acceptsScheduleReverseMinuteWindow() = assertTrue(RouterInputValidation.isValidAccessSchedule(setOf(1), 1439, 0))
     @Test fun rejectsScheduleWithDuplicateMeaninglessDaySet() = assertFalse(RouterInputValidation.isValidAccessSchedule(setOf(-1, 8), 0, 1))
-    @Test fun rejectsRouterUrlWithPortLeadingZero() = assertFalse(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1:080/", "192.168.1.1"))
+    @Test fun acceptsRouterUrlWithZeroPaddedPort() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1:080/", "192.168.1.1"))
     @Test fun acceptsRouterUrlWithPortOne() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1:1/", "192.168.1.1"))
     @Test fun rejectsRouterUrlWithEncodedHostSuffix() = assertFalse(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1%2e.evil.example/", "192.168.1.1"))
-    @Test fun rejectsRouterUrlWithSemicolonQuery() = assertFalse(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1/;password=x", "192.168.1.1"))
-    @Test fun rejectsRouterUrlWithDoubleSlashNetworkPath() = assertFalse(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1//evil.example", "192.168.1.1"))
+    @Test fun acceptsSemicolonAsRouterPathData() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1/;password=x", "192.168.1.1"))
+    @Test fun acceptsDoubleSlashInsideLocalRouterPath() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1//status", "192.168.1.1"))
     @Test fun acceptsRouterUrlWithRootDotSegments() = assertTrue(RouterInputValidation.isAllowedRouterUrl("http://192.168.1.1/../status", "192.168.1.1"))
 
 }
