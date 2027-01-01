@@ -7,6 +7,8 @@ import java.net.URI
  * Router administration is restricted to a literal private IPv4 gateway on the local network.
  */
 object RouterInputValidation {
+    private val colonMacPattern = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+    private val hyphenMacPattern = Regex("(?i)(?:[0-9a-f]{2}-){5}[0-9a-f]{2}")
     fun isIpv4Address(value: String): Boolean {
         val parts = value.split(".")
         if (parts.size != 4) return false
@@ -34,9 +36,7 @@ object RouterInputValidation {
     }
 
     fun isValidUnicastMac(value: String): Boolean {
-        val colonFormat = Regex("(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
-        val hyphenFormat = Regex("(?i)(?:[0-9a-f]{2}-){5}[0-9a-f]{2}")
-        if (!colonFormat.matches(value) && !hyphenFormat.matches(value)) return false
+        if (!colonMacPattern.matches(value) && !hyphenMacPattern.matches(value)) return false
         val normalized = value.replace('-', ':').uppercase()
         val octets = normalized.split(":")
         if (octets.all { it == "00" } || octets.all { it == "FF" }) return false
