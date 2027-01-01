@@ -56,6 +56,7 @@ object RouterInputValidation {
             scheme in setOf("http", "https") &&
                 uri.rawUserInfo == null &&
                 uri.host == expectedGateway &&
+                uri.rawAuthority?.endsWith(":") != true &&
                 (uri.port == -1 || uri.port in 1..65535) &&
                 uri.rawFragment == null &&
                 uri.rawQuery == null
