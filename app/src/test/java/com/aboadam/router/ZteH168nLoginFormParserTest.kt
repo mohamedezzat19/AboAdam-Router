@@ -100,4 +100,25 @@ class ZteH168nLoginFormParserTest {
         val p = parse(form("<input type='text' name='same'><input type='password' name='same'>"))!!
         assertEquals(p.usernameField, p.passwordField)
     }
+    @Test fun ignoresUppercaseDisabledAttribute() { assertNull(parse(form("<input name='p' type='password' DISABLED>"))) }
+    @Test fun ignoresUppercaseReadonlyAttribute() { assertNull(parse(form("<input name='p' type='password' READONLY>"))) }
+    @Test fun recognizesDisabledAttributeWithValue() { assertNull(parse(form("<input name='p' type='password' disabled='disabled'>"))) }
+    @Test fun recognizesReadonlyAttributeWithValue() { assertNull(parse(form("<input name='p' type='password' readonly='readonly'>"))) }
+    @Test fun doesNotTreatDisabledWordInsideValueAsAttribute() { assertEquals("p", parse(form("<input name='p' type='password' data-note='disabled'>"))!!.passwordField) }
+    @Test fun doesNotTreatReadonlyWordInsideValueAsAttribute() { assertEquals("p", parse(form("<input name='p' type='password' data-note='readonly'>"))!!.passwordField) }
+    @Test fun hiddenInputWithoutNameIsIgnored() { assertTrue(parse(form("<input type='hidden' value='abc'><input name='p' type='password'>"))!!.hiddenFields.isEmpty()) }
+    @Test fun emptyHiddenValueIsPreserved() { assertEquals("", parse(form("<input type='hidden' name='token' value=''><input name='p' type='password'>"))!!.hiddenFields["token"]) }
+    @Test fun lastDuplicateHiddenFieldWins() { assertEquals("new", parse(form("<input type='hidden' name='token' value='old'><input type='hidden' name='token' value='new'><input name='p' type='password'>"))!!.hiddenFields["token"]) }
+    @Test fun passwordFieldNameIsPreservedExactly() { assertEquals("PassWord", parse(form("<input type='password' name='PassWord'>"))!!.passwordField) }
+    @Test fun usernameFieldNameIsPreservedExactly() { assertEquals("UserName", parse(form("<input type='text' name='UserName'><input type='password' name='p'>"))!!.usernameField) }
+    @Test fun ignoresSearchInputAsUsernameCandidate() { assertNull(parse(form("<input type='search' name='user-search'><input type='password' name='p'>"))!!.usernameField) }
+    @Test fun ignoresNumberInputAsUsernameCandidate() { assertNull(parse(form("<input type='number' name='account'><input type='password' name='p'>"))!!.usernameField) }
+    @Test fun detectsCheckcodeFieldName() { assertTrue(parse(form("<input type='password' name='p'><input type='text' name='checkcode'>"))!!.hasChallenge) }
+    @Test fun detectsValidateFieldName() { assertTrue(parse(form("<input type='password' name='p'><input type='text' name='validate'>"))!!.hasChallenge) }
+    @Test fun detectsVerifyFieldName() { assertTrue(parse(form("<input type='password' name='p'><input type='text' name='verify'>"))!!.hasChallenge) }
+    @Test fun detectsChallengeImageBySrc() { assertTrue(ZteH168nLoginFormParser.hasDocumentChallenge("<img src='/assets/checkcode.png'>")) }
+    @Test fun detectsChallengeIframeById() { assertTrue(ZteH168nLoginFormParser.hasDocumentChallenge("<iframe id='verifycode-frame'></iframe>")) }
+    @Test fun detectsChallengeInputByName() { assertTrue(ZteH168nLoginFormParser.hasDocumentChallenge("<input name='securitycode'>")) }
+    @Test fun allowsOrdinaryImageWithoutChallengeMarker() { assertFalse(ZteH168nLoginFormParser.hasDocumentChallenge("<img src='/assets/logo.png' alt='router'>")) }
+
 }

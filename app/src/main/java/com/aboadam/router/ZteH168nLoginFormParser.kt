@@ -83,13 +83,13 @@ internal object ZteH168nLoginFormParser {
     }
 
     private fun attr(raw: String, name: String): String? {
-        val match = Regex("(?is)\b$name\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))").find(raw)
+        val match = Regex("""(?is)\b$name\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""").find(raw)
         return match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
     }
 
     private fun isDisabled(raw: String): Boolean =
-        Regex("(?i)(?:^|\s)disabled(?:\s|=|$)").containsMatchIn(raw)
+        Regex("""(?i)(?:^|\s)disabled(?:\s|=|$)""").containsMatchIn(raw)
 
     private fun isReadOnly(raw: String): Boolean =
-        Regex("(?i)(?:^|\s)readonly(?:\s|=|$)").containsMatchIn(raw)
+        Regex("""(?i)(?:^|\s)readonly(?:\s|=|$)""").containsMatchIn(raw)
 }
