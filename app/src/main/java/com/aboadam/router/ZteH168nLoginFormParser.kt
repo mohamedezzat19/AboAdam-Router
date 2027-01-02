@@ -14,11 +14,11 @@ internal data class ZteLoginForm(
 /** Pure parser for the small, static HTML subset supported by the native H168N login flow. */
 internal object ZteH168nLoginFormParser {
     fun parseLoginForm(html: String, exact: Boolean): ZteLoginForm? {
-        val forms = Regex("(?is)<form\\b([^>]*)>(.*?)</form>").findAll(html)
+        val forms = Regex("(?is)<form\b([^>]*)>(.*?)</form>").findAll(html)
         for (match in forms) {
             val attrs = match.groupValues[1]
             val contents = match.groupValues[2]
-            val inputs = Regex("(?is)<input\\b([^>]*)>").findAll(contents).map { it.groupValues[1] }.toList()
+            val inputs = Regex("(?is)<input\b([^>]*)>").findAll(contents).map { it.groupValues[1] }.toList()
             val password = inputs.firstOrNull {
                 !isDisabled(it) && !isReadOnly(it) && attr(it, "type").equals("password", true)
             } ?: continue
@@ -48,7 +48,7 @@ internal object ZteH168nLoginFormParser {
                     if (!name.isNullOrBlank()) hidden[name] = attr(input, "value").orEmpty()
                 }
             }
-            Regex("(?is)<button\\b([^>]*)>(.*?)</button>").findAll(contents).forEach { button ->
+            Regex("(?is)<button\b([^>]*)>(.*?)</button>").findAll(contents).forEach { button ->
                 val buttonAttrs = button.groupValues[1]
                 val buttonType = attr(buttonAttrs, "type").orEmpty().lowercase()
                 if (isDisabled(buttonAttrs) || buttonType == "button" || buttonType == "reset") return@forEach
@@ -77,19 +77,19 @@ internal object ZteH168nLoginFormParser {
         val markers = Regex("(?i)captcha|check[_-]?code|validate[_-]?code|verify[_-]?code|security[_-]?code|verification code")
         if (markers.containsMatchIn(html)) return true
         val challengeResource = Regex(
-            """(?is)<(?:img|iframe|script|input)\\b[^>]*(?:src|id|name|class)\\s*=\\s*["'][^"']*(?:captcha|checkcode|validatecode|verifycode|securitycode)[^"']*["']"""
+            """(?is)<(?:img|iframe|script|input)\b[^>]*(?:src|id|name|class)\s*=\s*["'][^"']*(?:captcha|checkcode|validatecode|verifycode|securitycode)[^"']*["']"""
         )
         return challengeResource.containsMatchIn(html)
     }
 
     private fun attr(raw: String, name: String): String? {
-        val match = Regex("(?is)\\b$name\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(raw)
+        val match = Regex("(?is)\b$name\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))").find(raw)
         return match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
     }
 
     private fun isDisabled(raw: String): Boolean =
-        Regex("(?i)(?:^|\\s)disabled(?:\\s|=|$)").containsMatchIn(raw)
+        Regex("(?i)(?:^|\s)disabled(?:\s|=|$)").containsMatchIn(raw)
 
     private fun isReadOnly(raw: String): Boolean =
-        Regex("(?i)(?:^|\\s)readonly(?:\\s|=|$)").containsMatchIn(raw)
+        Regex("(?i)(?:^|\s)readonly(?:\s|=|$)").containsMatchIn(raw)
 }
