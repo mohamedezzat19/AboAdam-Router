@@ -178,7 +178,7 @@ class RouterInputValidationTest {
     @Test fun rejectsClientIpv4LeadingZeroOctet() = assertFalse(RouterInputValidation.isValidRouterClientIpv4("192.168.001.2"))
 
 
-    @Test fun acceptsLocallyAdministeredUnicastMac() = assertTrue(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55"))
+    @Test fun acceptsLocallyAdministeredUnicastMacEarlierCase() = assertTrue(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55"))
     @Test fun acceptsLocallyAdministeredMacWithSixthBitSet() = assertTrue(RouterInputValidation.isValidUnicastMac("06:11:22:33:44:55"))
     @Test fun acceptsLocallyAdministeredMacWithFourthBitSet() = assertTrue(RouterInputValidation.isValidUnicastMac("0A:11:22:33:44:55"))
     @Test fun acceptsLocallyAdministeredMacHyphenated() = assertTrue(RouterInputValidation.isValidUnicastMac("0E-11-22-33-44-55"))
@@ -194,7 +194,7 @@ class RouterInputValidationTest {
     @Test fun rejectsMacWithLeadingSpace() = assertFalse(RouterInputValidation.isValidUnicastMac(" 02:11:22:33:44:55"))
     @Test fun rejectsMacWithTrailingSpace() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55 "))
     @Test fun rejectsMacWithNewline() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:5\n"))
-    @Test fun rejectsMacWithUnicodeHexLookalike() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:5Ｇ"))
+    @Test fun rejectsMacWithUnicodeHexLookalikeEarlierCase() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:5Ｇ"))
     @Test fun rejectsMacWithSevenOctets() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44:55:66"))
     @Test fun rejectsMacWithFiveOctets() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33:44"))
     @Test fun rejectsMacWithEmptyOctet() = assertFalse(RouterInputValidation.isValidUnicastMac("02:11:22:33::55"))
