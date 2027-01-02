@@ -52,14 +52,14 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URL
 
-private val Navy = Color(0xFF0B1220)
-private val Panel = Color(0xE0182942)
-private val Accent = Color(0xFF43C7F5)
-private val Mint = Color(0xFF35D6B0)
-private val Violet = Color(0xFF9B8CFF)
-private val Amber = Color(0xFFFFBD59)
-private val Rose = Color(0xFFFF7597)
-private val Muted = Color(0xFF9BAEC4)
+private val Navy = Color(0xFF0D1724)
+private val Panel = Color(0xE01B2A3D)
+private val Accent = Color(0xFF8DBBD5)
+private val Mint = Color(0xFF8FC9B7)
+private val Violet = Color(0xFFAAA4D0)
+private val Amber = Color(0xFFD9B982)
+private val Rose = Color(0xFFD69EAA)
+private val Muted = Color(0xFFA9B8C9)
 
 data class RouterScan(
     val gateway: String,
@@ -132,7 +132,7 @@ private fun RouterHome(context: Context) {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                NavigationBar(containerColor = Color(0xF20A1426), tonalElevation = 10.dp) {
+                NavigationBar(containerColor = Color(0xF20D1928), tonalElevation = 6.dp) {
                     val labels = listOf("الرئيسية", "الأجهزة", "الراوتر", "الإعدادات")
                     val icons = listOf(Icons.Default.Home, Icons.Default.Devices, Icons.Default.Router, Icons.Default.Settings)
                     labels.indices.forEach { i ->
@@ -144,7 +144,7 @@ private fun RouterHome(context: Context) {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Color.White,
                                 selectedTextColor = Color.White,
-                                indicatorColor = Color(0xFF24527A),
+                                indicatorColor = Color(0xFF304D68),
                                 unselectedIconColor = Muted,
                                 unselectedTextColor = Muted
                             )
@@ -158,32 +158,32 @@ private fun RouterHome(context: Context) {
                 when (tab) {
                     0 -> LazyColumn(
                         Modifier.fillMaxSize().padding(horizontal = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(top = 20.dp, bottom = 22.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(top = 22.dp, bottom = 28.dp)
                     ) {
                         item {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(48.dp).background(Brush.linearGradient(listOf(Accent, Violet)), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Router, null, tint = Color.White, modifier = Modifier.size(29.dp))
+                                Box(Modifier.size(52.dp).background(Brush.linearGradient(listOf(Accent, Violet)), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Default.Router, null, tint = Color.White, modifier = Modifier.size(30.dp))
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text("AboAdam Router", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                                    Text("تحكم ذكي في شبكتك", color = Muted)
+                                    Text("AboAdam Router", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                    Text("إدارة شبكتك • بوضوح وأمان", color = Muted, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF173B5D)), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF20394F)), shape = RoundedCornerShape(26.dp), elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("حالة الشبكة", color = Color(0xFFB6D9F5))
+                                    Text("حالة الشبكة", color = Accent, fontWeight = FontWeight.SemiBold)
                                     Text(if (scan == null) "بانتظار الفحص" else "تم اكتشاف الراوتر", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         SummaryTile("أجهزة مرصودة", devices.size.toString(), Modifier.weight(1f))
                                         SummaryTile("البوابة", scan?.gateway ?: "—", Modifier.weight(1f))
                                     }
                                     Text(message, color = Muted, style = MaterialTheme.typography.bodySmall)
-                                    Button(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                                    Button(onClick = { startScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                                         else Icon(Icons.Default.NetworkCheck, null)
                                         Spacer(Modifier.width(8.dp))
@@ -193,24 +193,24 @@ private fun RouterHome(context: Context) {
                             }
                         }
                         item {
-                            Text("ملخص الراوتر", color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("ملخص الراوتر", color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             InfoCard("الشركة المحتملة", scan?.vendor ?: "غير معروفة")
                             InfoCard("الموديل", scan?.modelHint ?: "غير محدد بعد")
                         }
                     }
                     1 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
                         item {
-                            Text("الأجهزة على الشبكة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                            Text("الأجهزة على الشبكة", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             Text("نعرض الأجهزة المستجيبة، ونوضح إن كان عنوان MAC متاحًا لتأكيد الهوية.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(22.dp)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("أجهزة مرصودة على الشبكة", color = Muted)
                                         Text(devices.size.toString(), color = Accent, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                                     }
-                                    OutlinedTextField(value = deviceQuery, onValueChange = { deviceQuery = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("بحث بالاسم أو IP أو MAC") },
+                                    OutlinedTextField(value = deviceQuery, onValueChange = { deviceQuery = it }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), singleLine = true, label = { Text("بحث بالاسم أو IP أو MAC") },
                                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Accent, unfocusedBorderColor = Muted, focusedLabelColor = Accent, unfocusedLabelColor = Muted, cursorColor = Accent))
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         TextButton(onClick = { startScan() }, enabled = !busy) { Icon(Icons.Default.NetworkCheck, null); Spacer(Modifier.width(6.dp)); Text(if (busy) "جارٍ الفحص" else "تحديث القائمة") }
@@ -234,7 +234,7 @@ private fun RouterHome(context: Context) {
                         }
                     }
                     2 -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
-                        item { Text("الراوتر والشبكة", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                        item { Text("الراوتر والشبكة", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                         item { InfoCard("عنوان البوابة", scan?.gateway ?: "—") }
                         item { InfoCard("عنوان الهاتف", scan?.localIp ?: "—") }
                         item { InfoCard("قناع الشبكة", scan?.mask ?: "—") }
@@ -277,35 +277,18 @@ private fun RouterHome(context: Context) {
                             Text("ملاحظة: اسم الشركة تقديري حسب بصمة صفحة الإدارة، والموديل الدقيق لا يُعلن إلا بعد قراءته من واجهة موثوقة.", color = Muted, style = MaterialTheme.typography.bodySmall)
                         }
                         item {
-                            val adminUrl = scan?.adminUrl.orEmpty()
                             val gateway = scan?.gateway.orEmpty()
-                            Button(
-                                onClick = {
-                                    context.startActivity(
-                                        android.content.Intent(context, RouterAdminActivity::class.java)
-                                            .putExtra(RouterAdminActivity.EXTRA_URL, adminUrl)
-                                            .putExtra(RouterAdminActivity.EXTRA_GATEWAY, gateway)
-                                    )
-                                },
-                                enabled = adminUrl.isNotBlank() && gateway.isNotBlank(),
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text("الدخول لإدارة الراوتر من داخل التطبيق") }
-                            Text(
-                                "سجّل الدخول في صفحة الراوتر الأصلية. التطبيق لا يقرأ كلمة المرور ولا يحفظها. أدوات التحكم الآلي ستظهر فقط بعد اعتماد تكامل حقيقي لهذا الموديل والفيرموير.",
-                                color = Muted,
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        item {
-                            scan?.adminUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                                OutlinedButton(onClick = { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))) } }, modifier = Modifier.fillMaxWidth()) { Text("فتح صفحة الإدارة في المتصفح الخارجي") }
+                            if (gateway.isNotBlank()) {
+                                ZteH168nNativeLoginCard(gateway, scan?.adminUrl.orEmpty())
+                            } else {
+                                InfoCard("تسجيل الدخول", "اكتشف بوابة الراوتر أولًا")
                             }
                         }
                     }
                     else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)) {
-                        item { Text("الإعدادات والتشخيص", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold) }
+                        item { Text("الإعدادات والتشخيص", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) }
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp)) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(20.dp)) {
                                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text("مراقبة الأجهزة بالخلفية", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -331,18 +314,18 @@ private fun RouterHome(context: Context) {
 
 @Composable
 private fun SummaryTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.045f))), RoundedCornerShape(16.dp)).padding(12.dp)) {
-        Text(label, color = Color(0xFFB6C8DC), style = MaterialTheme.typography.labelSmall)
-        Text(value, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
+    Column(modifier.background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.045f))), RoundedCornerShape(18.dp)).padding(13.dp)) {
+        Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+        Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
 @Composable
 private fun DeviceCard(device: DiscoveredDevice) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(15.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                Text(device.hostname ?: "جهاز غير معروف", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(device.hostname ?: "جهاز غير معروف", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (device.isNew) Text("جديد", color = Color(0xFFFFC857), fontWeight = FontWeight.Bold)
             }
             Text("IP: " + device.ipAddress, color = Muted)
@@ -373,7 +356,7 @@ private fun SkyBackdrop() {
     Canvas(Modifier.fillMaxSize()) {
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color(0xFF07152E), Color(0xFF102B50), Color(0xFF080F25)),
+                colors = listOf(Color(0xFF0B192B), Color(0xFF172B42), Color(0xFF0D1728)),
                 startY = 0f,
                 endY = size.height
             )
@@ -391,7 +374,7 @@ private fun SkyBackdrop() {
         stars.forEachIndexed { index, point ->
             val radius = if (index % 5 == 0) 2.1f else if (index % 3 == 0) 1.45f else 0.9f
             drawCircle(
-                color = Color(0xFFEAF5FF).copy(alpha = if (index % 4 == 0) 0.95f else 0.62f),
+                color = Color(0xFFDCE9F2).copy(alpha = if (index % 4 == 0) 0.95f else 0.62f),
                 radius = radius,
                 center = Offset(size.width * point.first, size.height * point.second)
             )
@@ -399,7 +382,7 @@ private fun SkyBackdrop() {
         // Subtle distant sky glow near the horizon.
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF2E79B5).copy(alpha = 0.20f), Color.Transparent),
+                colors = listOf(Color(0xFF527C9A).copy(alpha = 0.20f), Color.Transparent),
                 center = Offset(size.width * 0.5f, size.height * 0.88f),
                 radius = size.width * 0.72f
             ),
@@ -411,7 +394,7 @@ private fun SkyBackdrop() {
 
 @Composable
 private fun InfoCard(label: String, value: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(17.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Muted)
             Text(value, color = Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.widthIn(max = 190.dp))

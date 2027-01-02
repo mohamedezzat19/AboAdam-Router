@@ -13,7 +13,7 @@ android {
         // Preserve the existing installed baseline (22) and keep every CI build monotonic.
         val ciRun = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInt()
         versionCode = 23 + ciRun
-        versionName = "1.0.24"
+        versionName = "1.0.25"
     }
     signingConfigs {
         create("release") {
@@ -61,4 +61,5 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }
