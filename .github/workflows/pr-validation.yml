@@ -1,7 +1,6 @@
 name: Android PR Validation
 on:
-  push:
-    branches: [ phase-1-zte-h168n-native ]
+  workflow_dispatch:
   pull_request:
     branches: [ main ]
     paths:
