@@ -31,23 +31,13 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
-private data class LoginForm(
-    val action: String,
-    val method: String,
-    val usernameField: String?,
-    val passwordField: String,
-    val hiddenFields: Map<String, String>,
-    val hasChallenge: Boolean,
-    val exactH168n: Boolean
-)
-
 /**
  * Native, same-origin login experiment for the exact ZTE H168N page discovered at runtime.
  * It does not assume a vendor CGI path or a fixed token name. Unsupported/JS-only forms fail closed.
  */
 private class ZteH168nNativeSession(private val baseUrl: String, private val expectedGateway: String) {
     private val cookies = linkedMapOf<String, String>()
-    private var form: LoginForm? = null
+    private var form: ZteLoginForm? = null
     private var authenticated = false
     private var firmwareHint: String? = null
     private var hardwareHint: String? = null
@@ -84,10 +74,10 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
             ?: Regex("(?i)\\bV\\d+(?:\\.\\d+){1,4}(?:_[A-Z0-9]+)+\\b").find(pageText)?.value
         hardwareHint = Regex("(?i)(?:hardware|hw)(?:\\s+version)?\\s*[:=\\-]?\\s*([A-Z0-9][A-Z0-9._-]{1,24})")
             .find(pageText)?.groupValues?.get(1)
-        val parsed = parseLoginForm(html, exact)
+        val parsed = ZteH168nLoginFormParser.parseLoginForm(html, exact)
         // Some router firmwares render the challenge image/widget outside the form.
         // Fail closed if the full document advertises a CAPTCHA or verification code.
-        form = parsed?.copy(hasChallenge = parsed.hasChallenge || hasDocumentChallenge(html))
+        form = parsed?.copy(hasChallenge = parsed.hasChallenge || ZteH168nLoginFormParser.hasDocumentChallenge(html))
         when {
             !exact -> "لم يتم تأكيد ZTE ZXHN H168N من صفحة الراوتر؛ لن نرسل بيانات الدخول."
             parsed == null -> "تم تأكيد الموديل، لكن نموذج الدخول غير قابل للاكتشاف تلقائيًا أو يعتمد على JavaScript."
@@ -128,7 +118,7 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
         }
         val response = request("POST", target.toString(), body)
         val html = response.second
-        val stillLogin = parseLoginForm(html, true) != null
+        val stillLogin = ZteH168nLoginFormParser.parseLoginForm(html, true) != null
         val hasSessionCookie = cookies.keys.any {
             it.contains("session", true) || it.contains("sid", true) || it.contains("stok", true)
         }
@@ -228,83 +218,7 @@ private class ZteH168nNativeSession(private val baseUrl: String, private val exp
         return result.values.toList()
     }
 
-    private fun hasDocumentChallenge(html: String): Boolean {
-        val markers = Regex(
-            "(?i)captcha|check[_-]?code|validate[_-]?code|verify[_-]?code|security[_-]?code|verification code"
-        )
-        if (markers.containsMatchIn(html)) return true
-        val challengeResource = Regex(
-            """(?is)<(?:img|iframe|script|input)\b[^>]*(?:src|id|name|class)\s*=\s*["'][^"']*(?:captcha|checkcode|validatecode|verifycode|securitycode)[^"']*["']"""
-        )
-        return challengeResource.containsMatchIn(html)
-    }
 
-    private fun parseLoginForm(html: String, exact: Boolean): LoginForm? {
-        val forms = Regex("(?is)<form\\b([^>]*)>(.*?)</form>").findAll(html)
-        for (match in forms) {
-            val attrs = match.groupValues[1]
-            val contents = match.groupValues[2]
-            val inputs = Regex("(?is)<input\\b([^>]*)>").findAll(contents).map { it.groupValues[1] }.toList()
-            fun attr(raw: String, name: String): String? {
-                val match = Regex("(?is)\\b$name\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))").find(raw)
-                return match?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
-            }
-            fun isDisabled(raw: String): Boolean =
-                Regex("(?i)(?:^|\\s)disabled(?:\\s|=|$)").containsMatchIn(raw)
-            fun isReadOnly(raw: String): Boolean =
-                Regex("(?i)(?:^|\\s)readonly(?:\\s|=|$)").containsMatchIn(raw)
-            val password = inputs.firstOrNull {
-                !isDisabled(it) && !isReadOnly(it) && attr(it, "type").equals("password", true)
-            } ?: continue
-            val passwordName = attr(password, "name")?.takeIf { it.isNotBlank() } ?: continue
-            val visibleTextInputs = inputs.filter {
-                val type = attr(it, "type").orEmpty().lowercase()
-                !isDisabled(it) && !isReadOnly(it) && (type == "text" || type == "email")
-            }
-            val username = (visibleTextInputs.firstOrNull {
-                val name = attr(it, "name").orEmpty().lowercase()
-                name.contains("user") || name.contains("login") || name.contains("account")
-            } ?: visibleTextInputs.firstOrNull {
-                val name = attr(it, "name").orEmpty().lowercase()
-                !name.contains("captcha") && !name.contains("verify") && !name.contains("validate") &&
-                    !name.contains("token") && !name.contains("code")
-            })?.let { attr(it, "name")?.takeIf(String::isNotBlank) }
-            val hasChallenge = inputs.any { input ->
-                val name = attr(input, "name").orEmpty().lowercase()
-                name.contains("captcha") || name.contains("validate") || name.contains("verify") || name.contains("checkcode")
-            } || Regex("(?i)captcha|verify[_ -]?code|check[_ -]?code|validation code|verification code")
-                .containsMatchIn(contents)
-            val hidden = linkedMapOf<String, String>()
-            inputs.forEach { input ->
-                val type = attr(input, "type").orEmpty().lowercase()
-                if (!isDisabled(input) && (type == "hidden" || type == "submit")) {
-                    val name = attr(input, "name")
-                    if (!name.isNullOrBlank()) hidden[name] = attr(input, "value").orEmpty()
-                }
-            }
-            Regex("(?is)<button\\b([^>]*)>(.*?)</button>").findAll(contents).forEach { button ->
-                val buttonAttrs = button.groupValues[1]
-                val buttonType = attr(buttonAttrs, "type").orEmpty().lowercase()
-                if (isDisabled(buttonAttrs) || buttonType == "button" || buttonType == "reset") return@forEach
-                val name = attr(buttonAttrs, "name")
-                if (!name.isNullOrBlank()) {
-                    val value = attr(button.groupValues[1], "value") ?: button.groupValues[2].replace(Regex("<[^>]+>"), "").trim()
-                    hidden[name] = value
-                }
-            }
-            return LoginForm(
-                action = attr(attrs, "action") ?: "/",
-                // HTML defaults an omitted or invalid form method to GET; fail closed rather than assuming POST.
-                method = (attr(attrs, "method") ?: "GET").uppercase().takeIf { it == "GET" || it == "POST" } ?: "GET",
-                usernameField = username,
-                passwordField = passwordName,
-                hiddenFields = hidden,
-                hasChallenge = hasChallenge,
-                exactH168n = exact
-            )
-        }
-        return null
-    }
 }
 
 @Composable
